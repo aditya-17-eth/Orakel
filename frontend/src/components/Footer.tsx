@@ -60,7 +60,7 @@ export function Footer() {
             </div>
             <ColLink href="/whitepaper">Whitepaper</ColLink>
             <ColLink href={CONTRACT_EXPLORER}>Contract ↗</ColLink>
-            <ColLink href={`${REPO}/blob/master/docs/ORAKEL_ARCHITECTURE.md`}>
+            <ColLink href={`${REPO}/blob/master/docs/ARCHITECTURE_DIAGRAM.md`}>
               Architecture ↗
             </ColLink>
             <ColLink href={`${REPO}/blob/master/BACKEND_HANDOFF.md`}>

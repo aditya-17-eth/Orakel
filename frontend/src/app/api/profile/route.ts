@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-server";
 import { validateProfileInput } from "@/lib/profile";
 import { verifyProfileChallenge } from "@/lib/profile-server";
+import { enforceRateLimit, isStellarAccount } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,17 @@ export type ProfileSaveResponse =
   | { ok: false; error: string; code?: string };
 
 export async function POST(req: NextRequest) {
+  const limited = await enforceRateLimit(req, "profile-write", 10, 60);
+  if (limited) return limited;
+
+  const contentLength = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > 32_000) {
+    return NextResponse.json<ProfileSaveResponse>(
+      { ok: false, error: "Request body is too large." },
+      { status: 413 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();
@@ -25,7 +37,9 @@ export async function POST(req: NextRequest) {
 
   if (
     typeof address !== "string" ||
+    !isStellarAccount(address) ||
     typeof signedXdr !== "string" ||
+    signedXdr.length > 24_000 ||
     typeof issuedAt !== "number"
   ) {
     return NextResponse.json<ProfileSaveResponse>(
@@ -69,8 +83,9 @@ export async function POST(req: NextRequest) {
   );
 
   if (error) {
+    console.error("Profile save failed", { code: error.code, message: error.message });
     return NextResponse.json<ProfileSaveResponse>(
-      { ok: false, error: error.message, code: error.code },
+      { ok: false, error: "Profile could not be saved." },
       { status: 502 }
     );
   }

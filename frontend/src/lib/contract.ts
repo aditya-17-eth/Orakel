@@ -186,6 +186,46 @@ export async function buildBuyTx(
   return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
 }
 
+/**
+ * Return the contract's authoritative buy quote. This uses the same contract
+ * simulation as execution and avoids treating the displayed spot price as an
+ * executable quote.
+ */
+export async function quoteBuy(
+  sourceAddress: string,
+  marketId: number,
+  collateralIn: bigint,
+  buyYes: boolean
+): Promise<bigint> {
+  const account = await rpc.getAccount(sourceAddress);
+  const contract = new StellarSdk.Contract(CONTRACT_ID);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE,
+    networkPassphrase: config.networkPassphrase,
+  })
+    .addOperation(
+      contract.call(
+        "buy",
+        StellarSdk.nativeToScVal(marketId, { type: "u64" }),
+        new StellarSdk.Address(sourceAddress).toScVal(),
+        StellarSdk.xdr.ScVal.scvBool(buyYes),
+        StellarSdk.nativeToScVal(collateralIn, { type: "i128" }),
+        StellarSdk.nativeToScVal(0n, { type: "i128" })
+      )
+    )
+    .setTimeout(180)
+    .build();
+
+  const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
+    throw new Error(`Simulation failed: ${sim.error}`);
+  }
+  if (!sim.result?.retval) {
+    throw new Error("Simulation returned no buy quote.");
+  }
+  return BigInt(StellarSdk.scValToNative(sim.result.retval));
+}
+
 export async function buildSellTx(
   sourceAddress: string,
   marketId: number,

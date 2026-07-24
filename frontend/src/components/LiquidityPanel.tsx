@@ -42,19 +42,18 @@ export function LiquidityPanel({
   }, [connected, address, market.id]);
 
   useEffect(() => {
-    void loadLp();
+    queueMicrotask(() => void loadLp());
   }, [loadLp]);
 
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(t);
   }, []);
 
   const resolved = market.state === MarketState.Resolved;
   const canAdd =
-    market.state === MarketState.Open && (now === 0 || now < market.lockTime.getTime());
+    market.state === MarketState.Open && now < market.lockTime.getTime();
   const lpDisplay = lpShares / SCALE;
   const busy = phase !== "idle";
   const amountNum = Number(amount) || 0;
@@ -108,12 +107,12 @@ export function LiquidityPanel({
 
   const handleAdd = () =>
     amountNum > 0 &&
-    run(() => buildAddLiquidityTx(address!, market.id, USDC_TO_stroop(amountNum)), "Liquidity added");
+    run(() => buildAddLiquidityTx(address!, market.id, USDC_TO_stroop(amount)), "Liquidity added");
 
   const handleRemove = () => {
     if (amountNum <= 0) return;
-    const requested = BigInt(Math.round(amountNum * SCALE));
-    const balance = BigInt(Math.round(lpShares));
+    const requested = USDC_TO_stroop(amount);
+    const balance = BigInt(Math.trunc(lpShares));
     const lpBase = requested > balance ? balance : requested;
     if (lpBase <= 0n) return;
     return run(() => buildRemoveLiquidityTx(address!, market.id, lpBase), "Liquidity removed");

@@ -19,8 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryChip } from "@/components/market/primitives";
 import { cents, usd, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LeverageAction } from "@/components/leverage/LeverageAction";
+import { LeverageAccount } from "@/components/leverage/LeverageAccount";
+import { leverageEnabled } from "@/lib/leverage-contract";
 
-const STOPS = [1, 2, 5, 10, 20];
+const STOPS = [1.5, 2, 2.5, 3];
 
 export default function LeveragePage() {
   const [markets, setMarkets] = useState<ParsedMarket[]>([]);
@@ -86,19 +89,17 @@ export default function LeveragePage() {
         : { label: "High risk", color: "var(--no)" };
   const riskMarkerPct = Math.min(97, (1 - preview.buffer) * 100);
 
-  // Build chart data (with a live-price anchor) in an effect so render stays pure.
-  const [chartData, setChartData] = useState<{ t: number; yes: number }[]>([]);
-  useEffect(() => {
-    const now = Date.now();
-    setChartData(
+  const [chartAnchor] = useState(() => Date.now());
+  const chartData = useMemo(
+    () =>
       series.length > 0
-        ? [...series, { t: now, yes: yes * 100 }]
+        ? [...series, { t: Math.max(chartAnchor, series[series.length - 1].t + 1), yes: yes * 100 }]
         : [
-            { t: now - 3600_000, yes: yes * 100 },
-            { t: now, yes: yes * 100 },
-          ]
-    );
-  }, [series, yes]);
+            { t: chartAnchor - 3600_000, yes: yes * 100 },
+            { t: chartAnchor, yes: yes * 100 },
+          ],
+    [chartAnchor, series, yes]
+  );
 
   return (
     <div className="mx-auto max-w-[1360px] px-5 py-8 sm:px-10">
@@ -110,18 +111,21 @@ export default function LeveragePage() {
         Probability is the price. Liquidation is a probability too — so it never hides.
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-relaxed text-secondary-fg">
-        Size a leveraged position and watch the liquidation probability, stated in
-        plain cents. Entry probability is live from the selected market.
+        Size a leveraged position and inspect its estimated liquidation threshold
+        in plain cents. The contract makes the final decision from actual
+        executable sale proceeds, not this chart estimate.
       </p>
 
       {/* Preview banner */}
       <div className="mt-5 flex items-start gap-2 rounded-lg border border-[color:var(--warning)]/35 bg-[color:var(--warning)]/8 px-4 py-3">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <p className="text-[13px] leading-relaxed text-secondary-fg">
-          <span className="font-semibold text-warning">Product preview.</span>{" "}
-          Margin trading is not yet enabled on-chain. Entry probability and the
-          chart are live; leverage figures are transparent derivations, and no
-          on-chain order is placed.
+          <span className="font-semibold text-warning">
+            Isolated Testnet lending.
+          </span>{" "}
+          {leverageEnabled()
+            ? "Leveraged positions are executed and custodied by a separate pool contract. LPs can lose principal when binary positions settle below their debt."
+            : "The contract and transaction integration are ready, but no leveraged order can be submitted until NEXT_PUBLIC_LEVERAGE_CONTRACT_ID is configured."}
         </p>
       </div>
 
@@ -135,6 +139,7 @@ export default function LeveragePage() {
           No markets available to model a leveraged position.
         </div>
       ) : (
+        <>
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
           {/* LEFT */}
           <div className="flex flex-col gap-5">
@@ -221,7 +226,7 @@ export default function LeveragePage() {
                       stroke="var(--no)"
                       strokeDasharray="4 4"
                       label={{
-                        value: `Liquidation · ${cents(preview.liqSelf)}`,
+                        value: `Est. liquidation · ${cents(preview.liqSelf)}`,
                         position: "insideBottomLeft",
                         fill: "var(--no)",
                         fontSize: 10,
@@ -329,7 +334,7 @@ export default function LeveragePage() {
               <div className="flex flex-col gap-3 font-mono text-[13px]">
                 <Row label="Entry probability" value={cents(p)} />
                 <div className="flex items-center justify-between rounded-lg border border-[color:var(--no)]/28 bg-[color:var(--no)]/8 px-3 py-2.5">
-                  <span className="text-[12px] text-secondary-fg">Liquidation probability</span>
+                  <span className="text-[12px] text-secondary-fg">Est. liquidation threshold</span>
                   <span className="text-[17px] font-semibold text-no">{cents(preview.liqSelf)}</span>
                 </div>
                 <Row label="Shares" value={preview.shares.toFixed(1)} />
@@ -346,7 +351,7 @@ export default function LeveragePage() {
             {/* health */}
             <div>
               <div className="mb-2 flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-dim">
-                <span>Health factor</span>
+                  <span>Illustrative risk</span>
                 <span className="font-semibold" style={{ color: health.color }}>
                   {health.label}
                 </span>
@@ -362,19 +367,16 @@ export default function LeveragePage() {
               </div>
             </div>
 
-            <button
-              disabled
-              title="Margin trading is not yet enabled on-chain"
-              className="w-full cursor-not-allowed rounded-lg bg-primary/40 py-3.5 text-sm font-semibold text-primary-foreground"
-            >
-              Margin trading — coming soon
-            </button>
-            <div className="flex justify-between font-mono text-[10px] text-dim">
-              <span>Borrow rate 6.8% APR</span>
-              <span>Trading fee 0.30%</span>
-            </div>
+            <LeverageAction
+              market={market}
+              side={side}
+              collateral={collateral}
+              leverage={leverage}
+            />
           </div>
         </div>
+        <LeverageAccount markets={markets} />
+        </>
       )}
     </div>
   );

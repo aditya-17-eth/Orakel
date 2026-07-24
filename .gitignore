@@ -8,6 +8,9 @@ node_modules/
 # Env / secrets (never commit)
 .env
 .env.local
+!.env.example
+!frontend/.env.example
+!bots/shared/.env.example
 
 # OS / editor
 .DS_Store
@@ -16,6 +19,7 @@ Thumbs.db
 # Internal docs kept local; publish only the market criteria docs
 docs/*
 !docs/criteria/
+!docs/testnet-leverage-deployment.json
 
 # Internal security review (kept local, not published)
 contracts/orakel-contracts/SECURITY_REVIEW.md

@@ -10,6 +10,7 @@ import {
   getUsdcBalance,
   displayYesFraction,
   getFeeBps,
+  quoteBuy,
 } from "@/lib/contract";
 import { config, USDC_TO_stroop } from "@/lib/stellar";
 import { ParsedMarket, MarketState } from "@/lib/types";
@@ -80,9 +81,8 @@ export function TradePanel({
   const potentialPayout = estShares; // each winning share redeems for 1 USDC
 
   // Read the clock in an effect (not during render) to keep render pure.
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(id);
   }, []);
@@ -94,7 +94,7 @@ export function TradePanel({
   }, []);
   const tradeable =
     market.state === MarketState.Open &&
-    (now === 0 || now < market.lockTime.getTime());
+    now < market.lockTime.getTime();
   const busy = phase !== "idle";
 
   const buttonLabel =
@@ -130,11 +130,20 @@ export function TradePanel({
       // 3) build + simulate
       let xdr: string;
       try {
+        const collateralIn = USDC_TO_stroop(amount);
+        const quotedShares = await quoteBuy(
+          address,
+          market.id,
+          collateralIn,
+          side === "yes"
+        );
+        // Require at least 98.5% of the simulated quote.
+        const minSharesOut = (quotedShares * 9_850n) / 10_000n;
         xdr = await buildBuyTx(
           address,
           market.id,
-          USDC_TO_stroop(amountNum),
-          0n, // min shares out — slippage guard off for testnet demo
+          collateralIn,
+          minSharesOut,
           side === "yes"
         );
       } catch (e) {

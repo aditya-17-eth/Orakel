@@ -1,14 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
 import {
   ContractEventRow,
-  eventWallet,
   eventMarketId,
   asBig,
   asBool,
   usdc,
   ACTIVITY_NAMES,
 } from "@/lib/events";
+import { badRequest, enforceRateLimit, isStellarAccount } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +24,13 @@ export interface ActivityItem {
 }
 
 export async function GET(
-  _req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ address: string }> }
 ) {
   const { address } = await params;
+  if (!isStellarAccount(address)) return badRequest("Invalid Stellar address.");
+  const limited = await enforceRateLimit(req, "wallet-activity", 60);
+  if (limited) return limited;
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
@@ -38,9 +41,10 @@ export async function GET(
     .from("contract_events")
     .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
     .eq("contract_id", CONTRACT_ID)
+    .eq("wallet", address)
     .in("name", [...ACTIVITY_NAMES])
     .order("ledger", { ascending: false })
-    .limit(5000);
+    .limit(500);
 
   if (error) {
     // Degrade gracefully so the activity feed shows a clean empty state on error.
@@ -49,7 +53,6 @@ export async function GET(
 
   const activity: ActivityItem[] = [];
   for (const row of (data ?? []) as ContractEventRow[]) {
-    if (eventWallet(row) !== address) continue;
     const d = (row.data as unknown[]) ?? [];
 
     let side: ActivityItem["side"] = null;

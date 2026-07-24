@@ -1,13 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
 import {
   ContractEventRow,
-  eventMarketId,
   asBig,
   asText,
   usdc,
   LIFECYCLE_NAMES,
 } from "@/lib/events";
+import { badRequest, enforceRateLimit, parseMarketId } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +31,13 @@ const AMOUNT_EVENTS = new Set([
 ]);
 
 export async function GET(
-  _req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (parseMarketId(id) === null) return badRequest("Invalid market id.");
+  const limited = await enforceRateLimit(req, "market-timeline", 120);
+  if (limited) return limited;
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
@@ -45,9 +48,10 @@ export async function GET(
     .from("contract_events")
     .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
     .eq("contract_id", CONTRACT_ID)
+    .eq("market_id", id)
     .in("name", [...LIFECYCLE_NAMES])
     .order("ledger", { ascending: true })
-    .limit(5000);
+    .limit(1000);
 
   if (error) {
     // Degrade gracefully so the timeline shows a clean empty state on error.
@@ -56,8 +60,6 @@ export async function GET(
 
   const events: TimelineEvent[] = [];
   for (const row of (data ?? []) as ContractEventRow[]) {
-    if (eventMarketId(row) !== id) continue;
-
     let actor: string | null = null;
     if (row.name === "dispute") {
       actor = asText(row.data); // disputer address lives in data

@@ -64,8 +64,10 @@ export default function PortfolioPage() {
 
   useEffect(() => {
     if (!connected || !address) {
-      setHoldings([]);
-      setActivity([]);
+      queueMicrotask(() => {
+        setHoldings([]);
+        setActivity([]);
+      });
       return;
     }
     let cancelled = false;

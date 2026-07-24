@@ -63,7 +63,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setReady(true);
       })();
     } catch {
-      setReady(true);
+      queueMicrotask(() => setReady(true));
     }
     return () => {
       unsubState?.();

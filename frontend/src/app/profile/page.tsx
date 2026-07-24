@@ -27,7 +27,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!connected || !address) {
-      setLoaded(false);
+      queueMicrotask(() => setLoaded(false));
       return;
     }
     let cancelled = false;

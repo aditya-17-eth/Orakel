@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
+import { enforceRateLimit } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,9 @@ function stringifyVolume(value: unknown): string {
   return /^-?\d+$/.test(s) ? s : String(Math.round(numify(value)));
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = await enforceRateLimit(req, "leaderboard", 60);
+  if (limited) return limited;
   // Distinguish "not configured" (missing env) from a real request failure so
   // the UI can say what actually happened — never collapse both to one state.
   const missing: string[] = [];
@@ -68,16 +71,15 @@ export async function GET() {
   });
 
   if (error) {
+    console.error("Leaderboard query failed", {
+      code: error.code,
+      message: error.message,
+    });
     return NextResponse.json<LeaderboardResponse>({
       status: "error",
-      error: {
-        message: error.message,
-        code: error.code,
-        hint: error.hint ?? undefined,
-        details: error.details ?? undefined,
-      },
+      error: { message: "Leaderboard data is temporarily unavailable." },
       rows: [],
-    });
+    }, { status: 503 });
   }
 
   const rows: LeaderboardRow[] = (Array.isArray(data) ? data : []).map(
