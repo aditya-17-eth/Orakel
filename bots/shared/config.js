@@ -8,6 +8,7 @@ dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 export const RPC_URL = process.env.RPC_URL ?? 'https://soroban-testnet.stellar.org';
 export const NETWORK_PASSPHRASE = process.env.NETWORK_PASSPHRASE ?? Networks.TESTNET;
 export const CONTRACT_ID = process.env.CONTRACT_ID ?? '';
+export const LEVERAGE_CONTRACT_ID = process.env.LEVERAGE_CONTRACT_ID ?? '';
 export const USDC_SAC = process.env.USDC_SAC ?? '';
 export const REFLECTOR_CONTRACT = process.env.REFLECTOR_CONTRACT ?? '';
 export const PINATA_JWT = process.env.PINATA_JWT ?? '';
@@ -26,7 +27,7 @@ export const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN ?? '';
 export const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID ?? '';
 export const server = new rpc.Server(RPC_URL);
 
-export const config = { RPC_URL, NETWORK_PASSPHRASE, CONTRACT_ID, USDC_SAC, REFLECTOR_CONTRACT, PINATA_JWT, KEEPER_SECRET, LIE_MODE, COINGECKO_API_KEY, WATCHER_DIVERGENCE_BPS, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, INDEXER_START_LEDGER, INDEXER_CHECKPOINT_PATH, INDEXER_POLL_MS, FAUCET_URL, FAUCET_COOLDOWN_SECONDS, server };
+export const config = { RPC_URL, NETWORK_PASSPHRASE, CONTRACT_ID, LEVERAGE_CONTRACT_ID, USDC_SAC, REFLECTOR_CONTRACT, PINATA_JWT, KEEPER_SECRET, LIE_MODE, COINGECKO_API_KEY, WATCHER_DIVERGENCE_BPS, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, INDEXER_START_LEDGER, INDEXER_CHECKPOINT_PATH, INDEXER_POLL_MS, FAUCET_URL, FAUCET_COOLDOWN_SECONDS, server };
 
 export function validateIndexerConfig() {
   const missing = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'].filter((name) => !process.env[name]);

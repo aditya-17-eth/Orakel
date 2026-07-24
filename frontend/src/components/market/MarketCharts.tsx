@@ -47,7 +47,6 @@ export function MarketCharts({
   // impure `Date.now()` is called during render.
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     fetchTrades(marketId, range)
       .then((res) => {
         if (cancelled) return;
@@ -97,7 +96,10 @@ export function MarketCharts({
           {RANGES.map((r) => (
             <button
               key={r}
-              onClick={() => setRange(r)}
+              onClick={() => {
+                setLoading(true);
+                setRange(r);
+              }}
               className={cn(
                 "rounded px-2.5 py-1 font-mono text-[11px] transition-colors",
                 range === r

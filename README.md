@@ -16,28 +16,8 @@
 
 ## 🎬 Demo
 
-> [!NOTE]
-> **Placeholders below — replace before publishing.**
-
-- **▶️ Demo video:** <!-- TODO --> `https://…` _(add link — Loom / YouTube)_
-- **🌐 Live demo:** <!-- TODO --> `https://…` _(deployed testnet app)_
-
-<!-- Optionally embed a clickable thumbnail once the video is up:
-[![Watch the demo](docs/assets/demo-thumbnail.png)](https://TODO-demo-video)
--->
-
-### Screenshots
-
-> [!NOTE]
-> Drop images in `docs/assets/` and update the paths.
-
-| Markets | Market detail | Portfolio |
-| :---: | :---: | :---: |
-| ![Markets](docs/assets/markets.png) <!-- TODO --> | ![Market detail](docs/assets/market.png) <!-- TODO --> | ![Portfolio](docs/assets/portfolio.png) <!-- TODO --> |
-
-| Leaderboard | Whitepaper | Resolution timeline |
-| :---: | :---: | :---: |
-| ![Leaderboard](docs/assets/leaderboard.png) <!-- TODO --> | ![Whitepaper](docs/assets/whitepaper.png) <!-- TODO --> | ![Resolution](docs/assets/resolution.png) <!-- TODO --> |
+The app is configured for local Testnet use. A public demo URL and walkthrough
+will be added only after the release configuration and security gates pass.
 
 ---
 
@@ -108,9 +88,11 @@ The full adversarial run (tx hashes, timings) lives in [`docs/adversarial-run.js
 | Component | What it does | Status |
 | --- | --- | --- |
 | **Contract** (`contracts/…/prediction-market`) | The only trusted component. Holds funds, enforces the state machine + invariants. | ✅ Built (frozen) |
+| **Leverage pool** (`contracts/…/leverage-pool`) | Isolated LP pool, collateral, custodied leverage, liquidation, and settlement. | ✅ Built; not deployed |
 | **Keeper** (`bots/keeper`) | Reads the oracle after resolve time, pins evidence, posts the bonded proposal. | ✅ Built |
-| **Watcher** | Independent key + data source; disputes any proposal it disagrees with. | ◻️ Specified (account provisioned) |
+| **Watcher** (`bots/watcher`) | Independent key + oracle cross-check; disputes incorrect proposals. | ✅ Built |
 | **Finalizer** (`bots/finalizer`) | Permissionlessly finalizes cleanly-undisputed markets. | ✅ Built |
+| **Liquidator** (`bots/liquidator`) | Scans the pool's active-position index and permissionlessly closes positions whose executable exit value breaches maintenance margin. | ✅ Built; starts after pool deployment |
 | **Reflector** | External oracle sampled at `resolve_time` floored to a 5-min grid. | 🔗 Integrated |
 | **Indexer** (`bots/shared`) | Streams contract events into Supabase for the app. | ✅ Built |
 | **Web app** (`frontend`) | Next.js trading UI, portfolio, leaderboard, profiles, whitepaper. | ✅ Built |
@@ -121,10 +103,12 @@ Why keeper and watcher agree when the truth is the same: **both sample the same 
 
 ```
 Orakel/
-├─ contracts/orakel-contracts/       # Soroban prediction-market contract (Rust, no_std)
+├─ contracts/orakel-contracts/       # Prediction-market + isolated leverage contracts
 ├─ bots/
 │  ├─ keeper/                        # AI Result Agent — proposes outcomes
+│  ├─ watcher/                       # independent oracle check + disputes
 │  ├─ finalizer/                     # finalizes undisputed markets
+│  ├─ liquidator/                    # permissionless leverage maintenance
 │  └─ shared/                        # shared Stellar plumbing + event indexer
 ├─ frontend/                         # Next.js web app
 │  ├─ content/whitepaper.md          # the whitepaper (rendered at /whitepaper)
@@ -138,8 +122,14 @@ Orakel/
 | Contract | Address |
 | --- | --- |
 | Prediction market | [`CCSSW2PL…H55UY`](https://stellar.expert/explorer/testnet/contract/CCSSW2PLSWIF67GPHUUK64LBSPAPVL3PZH2OEZWCCQIGUUN475ZH55UY) |
+| Leverage factory | [`CB7ZMQOD…LE53V`](https://stellar.expert/explorer/testnet/contract/CB7ZMQOD2PZOXYHRBIDGJPXC6RD3M7ORRHSBZTLRK3G4CMBZOD5LE53V) |
+| Leverage pool | [`CC4OTGPF…DCCB`](https://stellar.expert/explorer/testnet/contract/CC4OTGPFX3Q4LWNU55RIJWNAGWNN67A3TATVRVWZP3KVBNHITTNJDCCB) |
 | Test USDC (SAC) | [`CDI5NQEK…GXKKX`](https://stellar.expert/explorer/testnet/contract/CDI5NQEKCZ67GAL57E3CUFQ3P6WCB3O4Q4DQIJDLP3UCLEJLFCYGXKKX) |
 | Reflector oracle | [`CCYOZJCO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+
+The deployment record, risk parameters, transaction hashes, and latest smoke
+test are recorded in
+[`docs/testnet-leverage-deployment.json`](docs/testnet-leverage-deployment.json).
 
 ---
 
@@ -156,6 +146,10 @@ Orakel/
 cd contracts/orakel-contracts/contracts/prediction-market
 cargo test                 # unit tests
 stellar contract build     # produces the wasm
+
+cd ../leverage-pool
+cargo test                 # integrated leverage/pool tests
+stellar contract build     # separate leverage wasm
 ```
 
 ### 2. Web app
@@ -172,9 +166,12 @@ npm run dev                  # http://localhost:3000
 ```bash
 cp .env.example .env         # at the repo root; fill in keys + contract id
 
-cd bots/keeper    && npm install && npm start     # proposes outcomes
-cd bots/finalizer && npm install && npm start     # finalizes undisputed markets
-cd bots/shared    && npm install && npm run indexer   # streams events → Supabase
+npm ci --prefix bots/shared
+npm start --prefix bots/keeper       # proposes outcomes
+npm start --prefix bots/watcher      # independently checks + disputes
+npm start --prefix bots/finalizer    # finalizes undisputed markets
+npm start --prefix bots/liquidator   # liquidates unhealthy leverage positions
+npm run indexer --prefix bots/shared # streams events → Supabase
 ```
 
 > Set `LIE_MODE=true` on the keeper **only** to reproduce the adversarial test.
@@ -186,10 +183,15 @@ Copy [`.env.example`](.env.example) and set at least:
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_ORAKEL_CONTRACT_ID` | Prediction-market contract id |
+| `NEXT_PUBLIC_LEVERAGE_CONTRACT_ID` | Separately deployed leverage-pool contract id |
 | `NEXT_PUBLIC_TEST_USDC_SAC` | Test-USDC Stellar Asset Contract |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side indexer/profile/leaderboard reads |
 | `NEXT_PUBLIC_ADMIN_ADDRESS` | Reveals the in-app admin link for the admin wallet |
 | `RPC_URL` / `NETWORK_PASSPHRASE` / `CONTRACT_ID` | Bot runtime |
+| `LEVERAGE_CONTRACT_ID` / `LIQUIDATOR_SECRET` | Separate leverage-pool address and permissionless liquidator signer |
+
+For the frontend, copy `frontend/.env.example` to `frontend/.env.local`.
+For all backend workers, copy the repository-level `.env.example` to `.env`.
 
 ## Tech stack
 
@@ -199,38 +201,18 @@ Copy [`.env.example`](.env.example) and set at least:
 
 ---
 
-## 🐦 On X / Twitter
-
-> [!NOTE]
-> Placeholder — paste your launch thread / embed once posted.
-
-<!-- TODO: replace with your post -->
-> _"…"_ — [@adity0ux](https://x.com/adity0ux) · `TODO: link to post`
-
-## 💬 User feedback
-
-> [!NOTE]
-> Placeholder — drop real quotes from testers / judges here.
-
-<!-- TODO: replace with real feedback -->
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
-
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
-
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
-
----
-
 ## Roadmap
 
-- **Leverage / margin** — a contract branch exists (unmerged); surfaced as a preview in the app
-- **Normalized indexer schema** — cheaper portfolio / activity / leaderboard queries
+- **Leverage / margin rollout** — independently audit and deploy the isolated pool on Testnet
 - **Additional resolver sources** — a second independent price feed to cross-check the oracle
-- **Watcher bot** — land the independent disputer described in the whitepaper
 
 ## Security
 
-`docs/SECURITY_REVIEW.md` is an **internal threat model, not a third-party audit.** Several HIGH findings (arbiter centralization, admin-key compromise) are **accepted risks for the testnet phase** with stated mitigations. The contract enforces six invariants (fund solvency, complete-set balance, non-decreasing AMM product, non-skippable state machine, time-based trade lock, exit-safe pause) by construction and in tests.
+See [`HARDENING.md`](HARDENING.md) for the current release-hardening status
+and explicitly deferred risks. It is an internal engineering record, **not a
+third-party audit**. The contract tests cover fund settlement, complete-set
+accounting, the AMM product, lifecycle transitions, time-based locking, and
+exit-safe pausing.
 
 ## Disclaimer
 

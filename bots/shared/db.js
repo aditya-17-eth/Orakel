@@ -23,9 +23,30 @@ export async function ensureSchema() {
 }
 
 function jsonValue(value) { return JSON.parse(JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() : item)); }
+
+export function eventDimensions(event) {
+  const topics = event.topics ?? [];
+  const marketId = topics[1] == null ? null : String(topics[1]);
+  const candidateWallet = topics[2] == null ? null : String(topics[2]);
+  return {
+    market_id: /^\d+$/.test(marketId ?? '') ? marketId : null,
+    wallet: /^G[A-Z2-7]{55}$/.test(candidateWallet ?? '') ? candidateWallet : null,
+  };
+}
+
 export async function insertEvents(events, contractId) {
   if (!events.length) return;
-  const rows = events.map((event) => ({ contract_id: contractId, event_id: event.pagingToken ?? event.id, ledger: event.ledger, tx_hash: event.txHash ?? null, name: event.name ?? 'unknown', topics: jsonValue(event.topics ?? []), data: event.data === undefined ? null : jsonValue(event.data), ledger_closed_at: event.ledgerClosedAt ?? null }));
+  const rows = events.map((event) => ({
+    contract_id: contractId,
+    event_id: event.pagingToken ?? event.id,
+    ledger: event.ledger,
+    tx_hash: event.txHash ?? null,
+    name: event.name ?? 'unknown',
+    topics: jsonValue(event.topics ?? []),
+    data: event.data === undefined ? null : jsonValue(event.data),
+    ledger_closed_at: event.ledgerClosedAt ?? null,
+    ...eventDimensions(event),
+  }));
   const { error } = await getSupabaseAdmin().from('contract_events').upsert(rows, { onConflict: 'contract_id,event_id', ignoreDuplicates: true });
   if (error) throw new Error(`Supabase event insert failed: ${error.message}`);
 }

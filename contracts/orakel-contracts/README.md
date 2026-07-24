@@ -1,4 +1,17 @@
-# Orakel Prediction Market — Soroban Contract
+# Orakel Soroban contracts
+
+This directory contains three independently deployable contracts:
+
+- `contracts/prediction-market` — the core binary prediction market.
+- `contracts/leverage-pool` — an isolated LP-funded leverage vault that
+  custodies positions in the prediction-market contract.
+- `contracts/leverage-deployer` — an admin-bound factory that atomically
+  deploys and initializes the SDK 21 leverage pool.
+
+See [`contracts/leverage-pool/README.md`](contracts/leverage-pool/README.md) for
+the lending risk model, limits, tests, and separate deployment procedure.
+
+## Prediction market
 
 Binary prediction markets (any sport, any objectively verifiable event) with:
 - CPMM (Gnosis FPMM-style) YES/NO trading, USDC-settled
@@ -64,7 +77,7 @@ stellar contract invoke --id <ID> --source admin --network testnet -- create_mar
   --bond 10000000000 --initial_liquidity 10000000000
 ```
 
-Rule of thumb: `bond ≥ initial_liquidity` (see SECURITY_REVIEW.md, M-1).
+Operational rule of thumb: `bond ≥ initial_liquidity`.
 
 ## Bot integration
 
@@ -75,6 +88,9 @@ Rule of thumb: `bond ≥ initial_liquidity` (see SECURITY_REVIEW.md, M-1).
   defense against H-3 — do not skip it.
 - **Finalizer:** after `proposal_time + dispute_window`, call `finalize`
   (permissionless). Then nudge users to `claim` / `claim_lp`.
+- **Leverage liquidator:** after the isolated pool is deployed, scan its active
+  position index and call `liquidate` permissionlessly. The contract validates
+  liquidation against executable market-sale proceeds.
 
 Key read entrypoints for the indexer/frontend: `get_market`, `yes_price_bps`,
 `get_user_position`, `get_user_lp`, `market_count`, plus events:
@@ -84,4 +100,4 @@ Key read entrypoints for the indexer/frontend: `get_market`, `yes_price_bps`,
 
 - `contracts/prediction-market/src/lib.rs` — the contract
 - `contracts/prediction-market/src/test.rs` — 14 tests (lifecycle, dispute, caps, locks, pause, AMM invariants)
-- `SECURITY_REVIEW.md` — threat model + findings (read H-1..H-3 before the pitch Q&A)
+- [`../../HARDENING.md`](../../HARDENING.md) — current hardening status and deferred risks

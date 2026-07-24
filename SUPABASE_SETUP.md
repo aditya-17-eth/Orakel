@@ -5,10 +5,15 @@ never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser or add it to a
 `NEXT_PUBLIC_*` variable.
 
 1. Create a Supabase project.
-2. In its SQL Editor, run both migrations in order:
+2. In its SQL Editor, run all migrations in order:
    - `supabase/migrations/001_contract_events.sql`
    - `supabase/migrations/002_activity_topics_index.sql`
    - `supabase/migrations/003_leaderboard_faucet.sql`
+   - `supabase/migrations/004_event_dimensions_api_limits.sql`
+
+Migration 004 backfills indexed `market_id` and `wallet` columns and installs
+the server-only API rate limiter. Apply it before deploying the matching web
+and indexer code.
 3. Add these values to the backend root `.env` file:
 
 ```env

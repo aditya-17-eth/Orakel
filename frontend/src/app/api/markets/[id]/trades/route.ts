@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
 import {
   ContractEventRow,
-  eventMarketId,
   tradeToPoint,
   type PricePoint,
 } from "@/lib/events";
+import { badRequest, enforceRateLimit, parseMarketId } from "@/lib/api-security";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (parseMarketId(id) === null) return badRequest("Invalid market id.");
+  const limited = await enforceRateLimit(req, "market-trades", 120);
+  if (limited) return limited;
   const range = req.nextUrl.searchParams.get("range") ?? "ALL";
+  if (!["1H", "24H", "ALL"].includes(range)) {
+    return badRequest("Invalid chart range.");
+  }
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
@@ -30,9 +36,10 @@ export async function GET(
     .from("contract_events")
     .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
     .eq("contract_id", CONTRACT_ID)
+    .eq("market_id", id)
     .in("name", ["buy", "sell"])
     .order("ledger", { ascending: true })
-    .limit(5000);
+    .limit(1000);
 
   const windowMs = RANGE_MS[range];
   if (windowMs) {
@@ -51,7 +58,6 @@ export async function GET(
   const points: PricePoint[] = [];
   let totalVolume = 0;
   for (const row of rows) {
-    if (eventMarketId(row) !== id) continue;
     const point = tradeToPoint(row);
     if (!point) continue;
     points.push(point);

@@ -56,9 +56,9 @@ export default function AdminPage() {
         lockTime: Math.floor(new Date(lockTime).getTime() / 1000),
         resolveTime: Math.floor(new Date(resolveTime).getTime() / 1000),
         disputeWindow: parseInt(disputeWindow, 10),
-        positionCap: USDC_TO_stroop(parseFloat(positionCap)),
-        bond: USDC_TO_stroop(parseFloat(bond)),
-        initialLiquidity: USDC_TO_stroop(parseFloat(initialLiquidity)),
+        positionCap: USDC_TO_stroop(positionCap),
+        bond: USDC_TO_stroop(bond),
+        initialLiquidity: USDC_TO_stroop(initialLiquidity),
       });
 
       toast.loading("Waiting for signature…", { id: "create-market" });

@@ -143,7 +143,7 @@ Five parts, one of them trusted:
   that polls `propose` events and disputes any outcome it disagrees with. It is
   the automated defense against a wrong proposal. Its account exists on testnet
   ([`GDPVIL4F…VXVOE`](https://stellar.expert/explorer/testnet/account/GDPVIL4FHSNVND6ZQYQ4BYOFJG6WH4COXXXNBXYEVNLUABNM6MCVXVOE));
-  the bot itself is specified but not yet committed to this repository.
+  its implementation lives in `bots/watcher`.
 - **The finalizer** — a permissionless bot that calls `finalize` on markets whose
   dispute window has closed cleanly. Built.
 - **The event indexer** — reads the contract's events into a Supabase table
@@ -257,7 +257,7 @@ We would rather understate this than oversell it.
 - **Watcher liveness.** The deterrent depends on the watcher being online and
   correct during the dispute window. If the watcher is down, a lie proposed at the
   right moment can pass to `finalize`. A longer window mitigates this; the current
-  bot is specified but not yet committed here.
+  worker must be monitored continuously during every active dispute window.
 - **Reflector dependency.** Both bots and the whole outcome derivation rest on the
   Reflector oracle being available and honest for the queried timestamp. An oracle
   failure is an availability and correctness risk outside the contract.
@@ -270,9 +270,13 @@ We would rather understate this than oversell it.
 
 ## 7. Roadmap
 
-- **Leverage / margin.** A margin design exists on a contract branch and is
-  **unmerged**. The core contract is feature-frozen; leverage lands separately or
-  not at all.
+- **Leverage / margin.** An isolated Soroban pool contract now handles LP
+  funding, borrower collateral, custodied positions, liquidation, and settlement
+  without changing the feature-frozen market contract. It enforces a 3× hard
+  cap, a 5% fee ceiling, utilization and per-market exposure limits, and a
+  24-hour risk-configuration delay. Binary outcomes can still gap to zero after
+  lock, so LP principal remains at risk. The pool must be independently audited
+  and separately deployed before this feature is treated as live.
 - **Normalized indexer schema.** The indexer currently mirrors raw
   `contract_events`; a normalized schema would make portfolio, activity, and
   leaderboard queries cheaper and more robust.

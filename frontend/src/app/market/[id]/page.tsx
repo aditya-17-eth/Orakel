@@ -25,6 +25,7 @@ import { cents, compactUsd, dateTime, usd } from "@/lib/format";
 export default function MarketDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const validId = /^(?:0|[1-9]\d*)$/.test(params.id) && Number.isSafeInteger(id);
   const { address, connected } = useWallet();
 
   const [market, setMarket] = useState<ParsedMarket | null>(null);
@@ -33,32 +34,38 @@ export default function MarketDetailPage() {
   const [position, setPosition] = useState<ParsedPosition | null>(null);
 
   const load = useCallback(async () => {
+    if (!validId) {
+      setMarket(null);
+      setLoading(false);
+      return;
+    }
     const m = await getMarket(id);
     setMarket(m);
     setLoading(false);
-  }, [id]);
+  }, [id, validId]);
 
   useEffect(() => {
-    void load();
+    queueMicrotask(() => void load());
   }, [load]);
 
   useEffect(() => {
+    if (!validId) return;
     fetchTrades(id, "ALL")
       .then((r) => setVolume(r.configured ? r.totalVolume : null))
       .catch(() => setVolume(null));
-  }, [id]);
+  }, [id, validId]);
 
   const loadPosition = useCallback(async () => {
-    if (connected && address) {
+    if (validId && connected && address) {
       const p = await getUserPosition(id, address).catch(() => null);
       setPosition(p);
     } else {
       setPosition(null);
     }
-  }, [id, address, connected]);
+  }, [id, address, connected, validId]);
 
   useEffect(() => {
-    void loadPosition();
+    queueMicrotask(() => void loadPosition());
   }, [loadPosition]);
 
   const refresh = useCallback(() => {

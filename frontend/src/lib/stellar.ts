@@ -2,13 +2,21 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 
 export const NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
 
+if (NETWORK !== "testnet" && NETWORK !== "mainnet") {
+  throw new Error(
+    `Unsupported NEXT_PUBLIC_STELLAR_NETWORK "${NETWORK}". Use "testnet" or "mainnet".`
+  );
+}
+
 // Human-readable label for the active network (footer indicator, etc.).
 export const NETWORK_LABEL = NETWORK === "mainnet" ? "Mainnet" : "Testnet";
 
 export const config = {
   testnet: {
     horizonUrl: "https://horizon-testnet.stellar.org",
-    rpcUrl: "https://soroban-testnet.stellar.org",
+    rpcUrl:
+      process.env.NEXT_PUBLIC_RPC_URL ||
+      "https://soroban-testnet.stellar.org",
     networkPassphrase: StellarSdk.Networks.TESTNET,
     friendbotUrl: "https://friendbot.stellar.org",
   },
@@ -24,7 +32,15 @@ export const horizon = new StellarSdk.Horizon.Server(config.horizonUrl);
 export const rpc = new StellarSdk.rpc.Server(config.rpcUrl);
 
 // Contract ID from env
-export const CONTRACT_ID = process.env.NEXT_PUBLIC_ORAKEL_CONTRACT_ID || "";
+export const CONTRACT_ID =
+  process.env.NEXT_PUBLIC_ORAKEL_CONTRACT_ID ||
+  process.env.NEXT_PUBLIC_CONTRACT_ID ||
+  "";
+
+// Isolated leverage pool. The leverage page remains read-only until this
+// separate contract is deployed and configured.
+export const LEVERAGE_CONTRACT_ID =
+  process.env.NEXT_PUBLIC_LEVERAGE_CONTRACT_ID || "";
 
 // Admin account (the `initialize` admin). Used only to gate the /admin nav link
 // client-side; the real authorization is enforced on-chain by require_admin().
@@ -36,7 +52,22 @@ export const USDC_SAC = process.env.NEXT_PUBLIC_TEST_USDC_SAC || "";
 
 // USDC decimals on Stellar = 7
 export const USDC_DECIMALS = 7;
-export const USDC_TO_stroop = (amount: number) =>
-  BigInt(Math.round(amount * 10 ** USDC_DECIMALS));
+
+/**
+ * Convert a decimal token amount without passing through IEEE-754 floating
+ * point. Contract-bound values must never be rounded by JavaScript numbers.
+ */
+export function USDC_TO_stroop(amount: string | number): bigint {
+  const value = String(amount).trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{0,7})?$/.test(value)) {
+    throw new Error("Enter a positive USDC amount with at most 7 decimals.");
+  }
+  const [whole, fraction = ""] = value.split(".");
+  return (
+    BigInt(whole) * 10n ** BigInt(USDC_DECIMALS) +
+    BigInt(fraction.padEnd(USDC_DECIMALS, "0") || "0")
+  );
+}
+
 export const stroopToUSDC = (stroops: bigint) =>
   Number(stroops) / 10 ** USDC_DECIMALS;

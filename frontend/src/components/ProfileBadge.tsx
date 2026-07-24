@@ -14,8 +14,10 @@ export function ProfileBadge() {
 
   useEffect(() => {
     if (!connected || !address) {
-      setName("");
-      setAvatarUrl("");
+      queueMicrotask(() => {
+        setName("");
+        setAvatarUrl("");
+      });
       return;
     }
     let cancelled = false;

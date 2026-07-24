@@ -1,0 +1,34 @@
+{
+  "network": "Stellar Testnet",
+  "deployed_at": "2026-07-24",
+  "admin": "GBTCSSNJ7XRZGDOSNKZUCY7QBHSNTHKEYTCMP56BAILR2TQHIS5JVTTT",
+  "factory_contract": "CB7ZMQOD2PZOXYHRBIDGJPXC6RD3M7ORRHSBZTLRK3G4CMBZOD5LE53V",
+  "leverage_pool_contract": "CC4OTGPFX3Q4LWNU55RIJWNAGWNN67A3TATVRVWZP3KVBNHITTNJDCCB",
+  "prediction_market_contract": "CCSSW2PLSWIF67GPHUUK64LBSPAPVL3PZH2OEZWCCQIGUUN475ZH55UY",
+  "token_contract": "CDI5NQEKCZ67GAL57E3CUFQ3P6WCB3O4Q4DQIJDLP3UCLEJLFCYGXKKX",
+  "factory_wasm_hash": "f8db916b079a5da7efd51856fabad3e73bc6aa35763362d758ebad11df2593ef",
+  "pool_wasm_hash": "3da859a623084f3057c8befa2cf1650c60317504380c3f9dd7651f3056bb1c02",
+  "factory_deploy_transaction": "4e48488e86b573135f0fc117bcd5c8525b81a0f315efea51db34a40968c3d7a3",
+  "pool_initialize_transaction": "70e423ab4bc74ab19ef5f1129fc3b92f26fc07fb42a41562be5b2e57c09e2d08",
+  "token_trustline_transaction": "70a3c840412462d0f3eec6bd4dafae1171ce9d428f182239a746c0d6978cd7e0",
+  "risk": {
+    "max_leverage_bps": 30000,
+    "origination_fee_bps": 100,
+    "max_utilization_bps": 5000,
+    "market_exposure_bps": 1000,
+    "maintenance_margin_bps": 1250,
+    "liquidation_bonus_bps": 200,
+    "min_time_to_lock": 300
+  },
+  "smoke_test": {
+    "contract_version": 1,
+    "quote_collateral": "100000000",
+    "quote_borrowed": "200000000",
+    "quote_fee": "2000000",
+    "quote_debt": "202000000",
+    "quote_position_size": "300000000",
+    "active_positions": 0,
+    "funded": false,
+    "funding_note": "The correct prediction-market USDC trustline is installed but its balance is zero. The wallet's existing USDC belongs to a different Testnet issuer, so no funds were moved."
+  }
+}
