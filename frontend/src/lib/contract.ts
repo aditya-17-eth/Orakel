@@ -1,6 +1,35 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { rpc, config, CONTRACT_ID, stroopToUSDC } from "./stellar";
+import { rpc, config, CONTRACT_ID, USDC_SAC, stroopToUSDC } from "./stellar";
 import { Market, MarketState, Outcome, ParsedMarket, Position, ParsedPosition } from "./types";
+
+// Throwaway source for read-only simulations (never signed/submitted).
+const READ_SOURCE_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+/**
+ * Read a wallet's Test-USDC balance via a free `balance` simulation on the SAC.
+ * Returns a USDC number (7-decimal base units converted), or null if the SAC
+ * is not configured / the read fails.
+ */
+export async function getUsdcBalance(address: string): Promise<number | null> {
+  if (!USDC_SAC) return null;
+  try {
+    const contract = new StellarSdk.Contract(USDC_SAC);
+    const tx = new StellarSdk.TransactionBuilder(
+      new StellarSdk.Account(READ_SOURCE_ACCOUNT, "0"),
+      { fee: "100", networkPassphrase: config.networkPassphrase }
+    )
+      .addOperation(contract.call("balance", new StellarSdk.Address(address).toScVal()))
+      .setTimeout(30)
+      .build();
+
+    const sim = await rpc.simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result?.retval) return null;
+    const raw = StellarSdk.scValToNative(sim.result.retval) as bigint;
+    return stroopToUSDC(BigInt(raw));
+  } catch {
+    return null;
+  }
+}
 
 // --- Read helpers ---
 
@@ -312,6 +341,61 @@ export async function buildRemoveLiquidityTx(
   return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
 }
 
+// create_market(env, creator: Address, question: String, category: Symbol,
+//   criteria_ref: String, lock_time: u64, resolve_time: u64, dispute_window: u64,
+//   position_cap: i128, bond: i128, initial_liquidity: i128) -> u64
+//
+// Admin-only on-chain (require_admin + creator.require_auth). The connected
+// wallet must be the admin account or simulation fails here.
+export interface CreateMarketParams {
+  question: string;
+  category: string;
+  criteriaRef: string;
+  lockTime: number; // unix seconds
+  resolveTime: number; // unix seconds
+  disputeWindow: number; // seconds
+  positionCap: bigint; // 7-decimal base units
+  bond: bigint; // 7-decimal base units
+  initialLiquidity: bigint; // 7-decimal base units
+}
+
+export async function buildCreateMarketTx(
+  sourceAddress: string,
+  p: CreateMarketParams
+): Promise<string> {
+  const account = await rpc.getAccount(sourceAddress);
+  const contract = new StellarSdk.Contract(CONTRACT_ID);
+
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: StellarSdk.BASE_FEE,
+    networkPassphrase: config.networkPassphrase,
+  })
+    .addOperation(
+      contract.call(
+        "create_market",
+        new StellarSdk.Address(sourceAddress).toScVal(), // creator
+        StellarSdk.nativeToScVal(p.question, { type: "string" }),
+        StellarSdk.nativeToScVal(p.category, { type: "symbol" }),
+        StellarSdk.nativeToScVal(p.criteriaRef, { type: "string" }),
+        StellarSdk.nativeToScVal(p.lockTime, { type: "u64" }),
+        StellarSdk.nativeToScVal(p.resolveTime, { type: "u64" }),
+        StellarSdk.nativeToScVal(p.disputeWindow, { type: "u64" }),
+        StellarSdk.nativeToScVal(p.positionCap, { type: "i128" }),
+        StellarSdk.nativeToScVal(p.bond, { type: "i128" }),
+        StellarSdk.nativeToScVal(p.initialLiquidity, { type: "i128" })
+      )
+    )
+    .setTimeout(180)
+    .build();
+
+  const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
+    throw new Error(`Simulation failed: ${sim.error}`);
+  }
+
+  return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
+}
+
 // --- Submit ---
 
 export async function submitSignedTx(signedXdr: string): Promise<{ hash: string }> {
@@ -377,6 +461,70 @@ export function yesPriceBps(market: ParsedMarket): number {
   const total = market.yesReserve + market.noReserve;
   if (total === 0) return 5000;
   return Math.round((market.yesReserve / total) * 10000);
+}
+
+/**
+ * YES price as a fraction (0..1) for display. After resolution the AMM price is
+ * meaningless — `resolve_market` zeroes both reserves — so show the settled
+ * outcome price instead: YES → 1.00, NO → 0.00, VOID → 0.50.
+ */
+export function displayYesFraction(market: ParsedMarket): number {
+  if (market.state === MarketState.Resolved) {
+    if (market.outcome === Outcome.Yes) return 1;
+    if (market.outcome === Outcome.No) return 0;
+    if (market.outcome === Outcome.Void) return 0.5;
+  }
+  return yesPriceBps(market) / 10000;
+}
+
+/**
+ * Collateral (USDC) a user can claim from a resolved market. Winning shares pay
+ * 1 each; Void pays 0.5 on both sides. 0 while unresolved or for the losing side.
+ */
+export function claimablePayout(market: ParsedMarket, pos: ParsedPosition): number {
+  if (market.state !== MarketState.Resolved || market.outcome == null) return 0;
+  switch (market.outcome) {
+    case Outcome.Yes:
+      return pos.yes;
+    case Outcome.No:
+      return pos.no;
+    case Outcome.Void:
+      return (pos.yes + pos.no) / 2;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Read the protocol + LP fee (basis points) from the contract's instance
+ * storage. Returns null if the read fails so callers can hide the fee line.
+ */
+export async function getFeeBps(): Promise<
+  { protocolBps: number; lpBps: number; totalBps: number } | null
+> {
+  try {
+    const instKey = StellarSdk.xdr.LedgerKey.contractData(
+      new StellarSdk.xdr.LedgerKeyContractData({
+        contract: new StellarSdk.Address(CONTRACT_ID).toScAddress(),
+        key: StellarSdk.xdr.ScVal.scvLedgerKeyContractInstance(),
+        durability: StellarSdk.xdr.ContractDataDurability.persistent(),
+      })
+    );
+    const e = await rpc.getLedgerEntries(instKey);
+    if (!e.entries.length) return null;
+    const storage =
+      e.entries[0].val.contractData().val().instance().storage() ?? [];
+    let protocolBps = 0;
+    let lpBps = 0;
+    for (const kv of storage) {
+      const k = String(StellarSdk.scValToNative(kv.key()));
+      if (k === "ProtocolFeeBps") protocolBps = Number(StellarSdk.scValToNative(kv.val()));
+      else if (k === "LpFeeBps") lpBps = Number(StellarSdk.scValToNative(kv.val()));
+    }
+    return { protocolBps, lpBps, totalBps: protocolBps + lpBps };
+  } catch {
+    return null;
+  }
 }
 
 export function stateLabel(state: MarketState): string {

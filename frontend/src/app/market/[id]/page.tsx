@@ -1,238 +1,232 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
-import { getMarket, getUserPosition, getUserLpShares, yesPriceBps, stateLabel, outcomeLabel } from "@/lib/contract";
+import { useCallback, useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { getMarket, getUserPosition, displayYesFraction } from "@/lib/contract";
+import { fetchTrades } from "@/lib/api";
 import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
+import { useWallet } from "@/components/WalletProvider";
+import { MarketCharts } from "@/components/market/MarketCharts";
+import { ResolutionTimeline } from "@/components/market/ResolutionTimeline";
+import { CriteriaPanel } from "@/components/market/CriteriaPanel";
 import { TradePanel } from "@/components/TradePanel";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
-import { useFreighter } from "@/hooks/useFreighter";
-import { buildClaimTx, buildClaimLpTx, submitSignedTx } from "@/lib/contract";
-import { config } from "@/lib/stellar";
-import { toast } from "sonner";
+import { ClaimPanel } from "@/components/ClaimPanel";
+import { LiquidityPanel } from "@/components/LiquidityPanel";
+import {
+  CategoryChip,
+  StatusBadge,
+  OutcomePill,
+} from "@/components/market/primitives";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cents, compactUsd, dateTime, usd } from "@/lib/format";
 
-export default function MarketPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const { connected, address, sign } = useFreighter();
+export default function MarketDetailPage() {
+  const params = useParams<{ id: string }>();
+  const id = Number(params.id);
+  const { address, connected } = useWallet();
+
   const [market, setMarket] = useState<ParsedMarket | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [volume, setVolume] = useState<number | null>(null);
   const [position, setPosition] = useState<ParsedPosition | null>(null);
-  const [lpShares, setLpShares] = useState(0);
-  const [loadingData, setLoadingData] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
 
-  const marketId = parseInt(id);
-
-  const loadMarket = async () => {
-    setLoadingData(true);
-    try {
-      const m = await getMarket(marketId);
-      setMarket(m);
-
-      if (address && m) {
-        const pos = await getUserPosition(marketId, address);
-        setPosition(pos);
-        const lp = await getUserLpShares(marketId, address);
-        setLpShares(lp);
-      }
-    } catch (err) {
-      console.error("Failed to load market:", err);
-    } finally {
-      setLoadingData(false);
-    }
-  };
+  const load = useCallback(async () => {
+    const m = await getMarket(id);
+    setMarket(m);
+    setLoading(false);
+  }, [id]);
 
   useEffect(() => {
-    void (async () => {
-      await loadMarket();
-    })();
-  }, [marketId, address]);
+    void load();
+  }, [load]);
 
-  const handleClaim = async () => {
-    if (!address) return;
-    setActionLoading(true);
-    try {
-      toast.loading("Building claim transaction...");
-      const xdr = await buildClaimTx(address, marketId);
-      toast.loading("Sign in Freighter...");
-      const signedXdr = await sign(xdr, config.networkPassphrase);
-      toast.loading("Submitting...");
-      const { hash } = await submitSignedTx(signedXdr);
-      toast.success(`Claimed! Tx: ${hash.slice(0, 8)}...`);
-      loadMarket();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Claim failed");
-    } finally {
-      toast.dismiss();
-      setActionLoading(false);
+  useEffect(() => {
+    fetchTrades(id, "ALL")
+      .then((r) => setVolume(r.configured ? r.totalVolume : null))
+      .catch(() => setVolume(null));
+  }, [id]);
+
+  const loadPosition = useCallback(async () => {
+    if (connected && address) {
+      const p = await getUserPosition(id, address).catch(() => null);
+      setPosition(p);
+    } else {
+      setPosition(null);
     }
-  };
+  }, [id, address, connected]);
 
-  const handleClaimLp = async () => {
-    if (!address) return;
-    setActionLoading(true);
-    try {
-      toast.loading("Building LP claim...");
-      const xdr = await buildClaimLpTx(address, marketId);
-      toast.loading("Sign in Freighter...");
-      const signedXdr = await sign(xdr, config.networkPassphrase);
-      toast.loading("Submitting...");
-      const { hash } = await submitSignedTx(signedXdr);
-      toast.success(`LP Claimed! Tx: ${hash.slice(0, 8)}...`);
-      loadMarket();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "LP claim failed");
-    } finally {
-      toast.dismiss();
-      setActionLoading(false);
-    }
-  };
+  useEffect(() => {
+    void loadPosition();
+  }, [loadPosition]);
 
-  if (loadingData && !market) {
-    return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="h-64 bg-muted animate-pulse rounded-lg" />
-      </div>
-    );
-  }
+  const refresh = useCallback(() => {
+    void load();
+    void loadPosition();
+  }, [load, loadPosition]);
+
+  if (loading) return <DetailSkeleton />;
 
   if (!market) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <div className="text-center py-12 text-muted-foreground">
-          Market not found.
-        </div>
+      <div className="mx-auto max-w-[1320px] px-5 py-20 text-center sm:px-10">
+        <div className="text-lg font-semibold">Market not found</div>
+        <p className="mt-1 text-sm text-muted-fg">
+          Market #{params.id} doesn’t exist on-chain.
+        </p>
+        <Link
+          href="/markets"
+          className="mt-4 inline-block text-sm text-primary hover:text-primary-hover"
+        >
+          ← Back to markets
+        </Link>
       </div>
     );
   }
 
-  const yesPrice = yesPriceBps(market) / 100;
-  const noPrice = 100 - yesPrice;
-  const isResolved = market.state === MarketState.Resolved;
-  const canClaim = connected && position && (position.yes > 0 || position.no > 0);
-  const canClaimLp = connected && lpShares > 0 && isResolved;
+  const yes = displayYesFraction(market);
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Market info */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <Badge variant="outline" className="mb-2">{market.category}</Badge>
-                  <CardTitle className="text-xl">{market.question}</CardTitle>
-                </div>
-                <Badge variant="outline" className={
-                  market.state === MarketState.Open ? "bg-green-500/10 text-green-500" :
-                  market.state === MarketState.Proposed ? "bg-yellow-500/10 text-yellow-500" :
-                  market.state === MarketState.Disputed ? "bg-red-500/10 text-red-500" :
-                  "bg-gray-500/10 text-gray-500"
-                }>
-                  {stateLabel(market.state)}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {/* Price display */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 rounded-lg bg-green-500/5 border border-green-500/20">
-                  <div className="text-sm text-muted-foreground">YES</div>
-                  <div className="text-2xl font-bold text-green-500">{yesPrice.toFixed(0)}%</div>
-                </div>
-                <div className="p-4 rounded-lg bg-red-500/5 border border-red-500/20">
-                  <div className="text-sm text-muted-foreground">NO</div>
-                  <div className="text-2xl font-bold text-red-500">{noPrice.toFixed(0)}%</div>
-                </div>
-              </div>
+    <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
+      <Link
+        href="/markets"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-fg transition-colors hover:text-secondary-fg"
+      >
+        <ArrowLeft className="h-4 w-4" /> Markets
+      </Link>
 
-              <Separator />
+      {/* Header */}
+      <div className="mb-6 flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <CategoryChip category={market.category} />
+          <StatusBadge state={market.state} />
+          {market.outcome != null && <OutcomePill outcome={market.outcome} />}
+        </div>
+        <h1 className="max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">
+          {market.question}
+        </h1>
+        <div className="flex items-baseline gap-3">
+          <span className="font-mono text-4xl font-semibold text-yes">
+            {cents(yes)}
+          </span>
+          <span className="font-mono text-sm text-muted-fg">
+            YES · {cents(1 - yes)} NO
+          </span>
+        </div>
+      </div>
 
-              {/* Market details */}
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="text-muted-foreground">Pool Size</span>
-                  <div className="font-medium">{market.collateralLocked.toLocaleString()} USDC</div>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Bond</span>
-                  <div className="font-medium">{market.bond.toLocaleString()} USDC</div>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Lock Time</span>
-                  <div className="font-medium">{market.lockTime.toLocaleString()}</div>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Resolve Time</span>
-                  <div className="font-medium">{market.resolveTime.toLocaleString()}</div>
-                </div>
-                {market.outcome !== null && (
-                  <div className="col-span-2">
-                    <span className="text-muted-foreground">Outcome</span>
-                    <div className="font-medium text-lg">{outcomeLabel(market.outcome)}</div>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        {/* Left column */}
+        <div className="flex flex-col gap-6">
+          <MarketCharts
+            marketId={market.id}
+            liveYes={yes}
+            resolveTime={market.resolveTime}
+          />
 
-          {/* User position */}
-          {connected && position && (position.yes > 0 || position.no > 0) && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Your Position</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-3 gap-4 text-sm">
-                  <div>
-                    <span className="text-muted-foreground">YES Shares</span>
-                    <div className="font-medium text-green-500">{position.yes.toFixed(2)}</div>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">NO Shares</span>
-                    <div className="font-medium text-red-500">{position.no.toFixed(2)}</div>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Total Spent</span>
-                    <div className="font-medium">{position.spent.toFixed(2)} USDC</div>
-                  </div>
-                </div>
-                {canClaim && (
-                  <Button onClick={handleClaim} className="mt-4" disabled={actionLoading}>
-                    Claim Payout
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          <div className="grid grid-cols-3 gap-3">
+            <Stat label="Volume" value={volume != null ? compactUsd(volume) : "—"} />
+            <Stat label="Liquidity" value={compactUsd(market.collateralLocked)} />
+            <Stat label="Resolves" value={dateTime(market.resolveTime)} small />
+          </div>
 
-          {/* LP position */}
-          {connected && lpShares > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">LP Position</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm">
-                  <span className="text-muted-foreground">Shares</span>
-                  <div className="font-medium">{lpShares.toLocaleString()}</div>
-                </div>
-                {canClaimLp && (
-                  <Button onClick={handleClaimLp} className="mt-4" disabled={actionLoading}>
-                    Claim LP
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          )}
+          <ResolutionTimeline market={market} />
+          <CriteriaPanel market={market} />
         </div>
 
-        {/* Trade panel */}
-        <div>
-          <TradePanel market={market} onTradeComplete={loadMarket} />
+        {/* Right column */}
+        <div className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+          {market.state === MarketState.Resolved && position && (
+            <ClaimPanel market={market} position={position} onClaimed={refresh} />
+          )}
+          <TradePanel market={market} onTraded={refresh} />
+          {position && (position.yes > 0 || position.no > 0) && (
+            <PositionCard position={position} />
+          )}
+          <LiquidityPanel market={market} onChanged={refresh} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  small,
+}: {
+  label: string;
+  value: string;
+  small?: boolean;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+      <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+        {label}
+      </div>
+      <div
+        className={
+          small
+            ? "mt-1 font-mono text-sm text-foreground"
+            : "mt-1 font-mono text-lg font-semibold text-foreground"
+        }
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function PositionCard({ position }: { position: ParsedPosition }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-5">
+      <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+        Your position
+      </div>
+      <div className="space-y-2 font-mono text-[12px]">
+        {position.yes > 0 && (
+          <div className="flex justify-between">
+            <span className="text-yes">YES shares</span>
+            <span>{position.yes.toFixed(2)}</span>
+          </div>
+        )}
+        {position.no > 0 && (
+          <div className="flex justify-between">
+            <span className="text-no">NO shares</span>
+            <span>{position.no.toFixed(2)}</span>
+          </div>
+        )}
+        <div className="h-px bg-border" />
+        <div className="flex justify-between text-muted-fg">
+          <span>Cost basis</span>
+          <span className="text-foreground">{usd(position.spent)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
+      <Skeleton className="mb-6 h-5 w-24" />
+      <div className="mb-6 flex flex-col gap-3">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-9 w-2/3" />
+        <Skeleton className="h-10 w-48" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-[300px] w-full rounded-xl" />
+          <div className="grid grid-cols-3 gap-3">
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+        <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     </div>
   );

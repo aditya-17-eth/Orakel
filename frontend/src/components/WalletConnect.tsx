@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useFreighter } from "@/hooks/useFreighter";
-import { Button } from "@/components/ui/button";
+import { useWallet } from "@/components/WalletProvider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,98 +9,64 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { config, rpc } from "@/lib/stellar";
-import { submitSignedTx } from "@/lib/contract";
-import * as StellarSdk from "@stellar/stellar-sdk";
+import { Copy, LogOut } from "lucide-react";
 
-const MOCK_USDC = process.env.NEXT_PUBLIC_MOCK_USDC || "";
+function truncate(addr: string) {
+  return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
+}
 
 export function WalletConnect() {
-  const { connected, address, connect, disconnect, sign, loading } = useFreighter();
-  const [minting, setMinting] = useState(false);
+  const { address, connected, connecting, ready, connect, disconnect } =
+    useWallet();
 
-  const handleMintTestUSDC = async () => {
-    if (!address) return;
-    setMinting(true);
-    try {
-      const account = await rpc.getAccount(address);
-      const contract = new StellarSdk.Contract(MOCK_USDC);
-
-      const tx = new StellarSdk.TransactionBuilder(account, {
-        fee: StellarSdk.BASE_FEE,
-        networkPassphrase: config.networkPassphrase,
-      })
-        .addOperation(
-          contract.call(
-            "mint",
-            new StellarSdk.Address(address).toScVal(),
-            StellarSdk.nativeToScVal(10000000000, { type: "i128" }) // 1000 USDC
-          )
-        )
-        .setTimeout(180)
-        .build();
-
-      const sim = await rpc.simulateTransaction(tx);
-      if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-        throw new Error(`Simulation failed: ${sim.error}`);
-      }
-
-      const assembled = StellarSdk.rpc.assembleTransaction(tx, sim).build();
-      const signedXdr = await sign(assembled.toXDR(), config.networkPassphrase);
-
-      toast.loading("Minting test USDC...");
-      await submitSignedTx(signedXdr);
-
-      toast.success("Minted 1,000 test USDC!");
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Mint failed");
-    } finally {
-      toast.dismiss();
-      setMinting(false);
-    }
-  };
-
-  if (loading) {
+  if (!ready) {
     return (
-      <Button variant="outline" disabled>
-        Loading...
-      </Button>
+      <div className="h-9 w-28 rounded-md bg-surface-raised animate-pulse" />
     );
   }
 
   if (connected && address) {
     return (
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleMintTestUSDC}
-          disabled={minting}
-        >
-          {minting ? "Minting..." : "Get Test USDC"}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex items-center gap-2 px-4 py-2 text-sm border rounded-md hover:bg-accent">
-            <span className="h-2 w-2 rounded-full bg-green-500" />
-            {address.slice(0, 4)}...{address.slice(-4)}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="font-mono text-xs text-muted-foreground">
-              {address}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={disconnect} className="text-red-500">
-              Disconnect
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger className="inline-flex items-center gap-2 rounded-md border border-[color:var(--border-strong)] bg-surface px-3.5 py-2 font-mono text-xs text-foreground transition-colors hover:border-primary/60">
+          <span className="h-1.5 w-1.5 rounded-full bg-yes" />
+          {truncate(address)}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-56">
+          <div className="px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted-fg break-all">
+            {address}
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => {
+              void navigator.clipboard.writeText(address);
+              toast.success("Address copied");
+            }}
+          >
+            <Copy className="mr-2 h-3.5 w-3.5" /> Copy address
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => void disconnect()}
+            className="text-no focus:text-no"
+          >
+            <LogOut className="mr-2 h-3.5 w-3.5" /> Disconnect
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     );
   }
 
   return (
-    <Button onClick={connect}>
-      Connect Freighter
-    </Button>
+    <button
+      onClick={() => {
+        void connect().catch((e) =>
+          toast.error(e instanceof Error ? e.message : "Failed to connect")
+        );
+      }}
+      disabled={connecting}
+      className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+    >
+      {connecting ? "Connecting…" : "Connect wallet"}
+    </button>
   );
 }

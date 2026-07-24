@@ -1,0 +1,291 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Copy, ExternalLink, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
+import { useWallet } from "@/components/WalletProvider";
+import { fetchLeaderboard, fetchProfiles } from "@/lib/api";
+import type { LeaderboardResponse, LeaderboardRow } from "@/app/api/leaderboard/route";
+import type { Profile } from "@/lib/profile";
+import { stroopToUSDC } from "@/lib/stellar";
+import { compactUsd, usd, truncateAddr, STELLAR_EXPERT_ACCOUNT } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar } from "@/components/Avatar";
+import { cn } from "@/lib/utils";
+
+const COLS =
+  "grid grid-cols-[2.5rem_minmax(9rem,1fr)_7rem_4.5rem_5.5rem] items-center gap-3";
+
+function formatVolume(base: string): string {
+  let n = 0;
+  try {
+    n = stroopToUSDC(BigInt(base));
+  } catch {
+    n = 0;
+  }
+  return n >= 100_000 ? compactUsd(n) : usd(n);
+}
+
+export default function LeaderboardPage() {
+  const { address } = useWallet();
+  const [res, setRes] = useState<LeaderboardResponse | null>(null);
+  const [profiles, setProfiles] = useState<Record<string, Profile>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLeaderboard().then(async (r) => {
+      if (cancelled) return;
+      setRes(r);
+      if (r.status === "ok" && r.rows.length) {
+        const p = await fetchProfiles(r.rows.map((row) => row.wallet));
+        if (!cancelled) setProfiles(p);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-[1320px] px-5 py-10 sm:px-10 sm:py-14">
+      <header className="max-w-2xl">
+        <div className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
+          Leaderboard
+        </div>
+        <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
+          Who&apos;s trading, and how much.
+        </h1>
+        <p className="mt-4 text-base leading-relaxed text-secondary-fg">
+          Ranked by total volume traded on Orakel, straight off the indexer.
+          Testnet, settled in USDC.
+        </p>
+      </header>
+
+      <div className="mt-10">
+        {res == null ? (
+          <LoadingTable />
+        ) : res.status === "unconfigured" ? (
+          <NoticeBox
+            tone="muted"
+            title="Leaderboard not configured"
+            detail={res.reason}
+          />
+        ) : res.status === "error" ? (
+          <NoticeBox
+            tone="error"
+            title="Couldn't load the leaderboard"
+            detail={
+              res.error.code
+                ? `${res.error.message} (${res.error.code})`
+                : res.error.message
+            }
+            hint={res.error.hint}
+          />
+        ) : res.rows.length === 0 ? (
+          <NoticeBox
+            tone="muted"
+            title="No trades indexed yet"
+            detail="Once wallets start trading, they'll show up here — ranked by volume."
+          />
+        ) : (
+          <LeaderTable rows={res.rows} me={address} profiles={profiles} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LeaderTable({
+  rows,
+  me,
+  profiles,
+}: {
+  rows: LeaderboardRow[];
+  me: string | null;
+  profiles: Record<string, Profile>;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[34rem]">
+        <div
+          className={cn(
+            COLS,
+            "px-4 pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-dim"
+          )}
+        >
+          <span>#</span>
+          <span>Trader</span>
+          <span className="text-right">Volume</span>
+          <span className="text-right">Trades</span>
+          <span className="text-right">Markets</span>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          {rows.map((row) => (
+            <Row
+              key={`${row.rank}-${row.wallet}`}
+              row={row}
+              me={me}
+              profile={profiles[row.wallet]}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  row,
+  me,
+  profile,
+}: {
+  row: LeaderboardRow;
+  me: string | null;
+  profile?: Profile;
+}) {
+  const [copied, setCopied] = useState(false);
+  const isMe = !!me && row.wallet === me;
+  const topThree = row.rank <= 3;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(row.wallet);
+      setCopied(true);
+      toast.success("Address copied");
+      setTimeout(() => setCopied(false), 1200);
+    } catch {
+      toast.error("Couldn't copy address");
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        COLS,
+        "rounded-xl border bg-surface px-4 py-3.5 transition-colors",
+        isMe
+          ? "border-primary/50 bg-primary/5"
+          : topThree
+            ? "border-border-strong"
+            : "border-border"
+      )}
+    >
+      <span
+        className={cn(
+          "font-mono text-sm font-semibold tabular-nums",
+          topThree ? "text-primary" : "text-muted-fg"
+        )}
+      >
+        {row.rank}
+      </span>
+
+      <div className="flex min-w-0 items-center gap-2">
+        <Avatar address={row.wallet} avatarUrl={profile?.avatarUrl} size={22} />
+        <a
+          href={STELLAR_EXPERT_ACCOUNT(row.wallet)}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex min-w-0 items-center gap-1.5 text-sm text-foreground transition-colors hover:text-primary"
+        >
+          <span className={cn("truncate", profile?.displayName ? "font-medium" : "font-mono")}>
+            {profile?.displayName || truncateAddr(row.wallet, 6, 6)}
+          </span>
+          <ExternalLink className="h-3 w-3 shrink-0 text-muted-fg" />
+        </a>
+        {isMe && (
+          <span className="rounded-full border border-primary/50 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-primary">
+            You
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={copy}
+          aria-label="Copy wallet address"
+          className="text-muted-fg transition-colors hover:text-secondary-fg"
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-yes" />
+          ) : (
+            <Copy className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </div>
+
+      <span className="text-right font-mono text-sm tabular-nums text-foreground">
+        {formatVolume(row.volume)}
+      </span>
+      <span className="text-right font-mono text-sm tabular-nums text-secondary-fg">
+        {row.trades.toLocaleString("en-US")}
+      </span>
+      <span className="text-right font-mono text-sm tabular-nums text-secondary-fg">
+        {row.markets.toLocaleString("en-US")}
+      </span>
+    </div>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div className="overflow-x-auto">
+      <div className="min-w-[34rem]">
+        <div
+          className={cn(
+            COLS,
+            "px-4 pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-dim"
+          )}
+        >
+          <span>#</span>
+          <span>Trader</span>
+          <span className="text-right">Volume</span>
+          <span className="text-right">Trades</span>
+          <span className="text-right">Markets</span>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className="h-[58px] w-full rounded-xl" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NoticeBox({
+  tone,
+  title,
+  detail,
+  hint,
+}: {
+  tone: "muted" | "error";
+  title: string;
+  detail: string;
+  hint?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border border-dashed px-6 py-12 text-center",
+        tone === "error"
+          ? "border-no/40 bg-no/5"
+          : "border-border-strong bg-surface/40"
+      )}
+    >
+      {tone === "error" && (
+        <TriangleAlert className="mx-auto mb-3 h-5 w-5 text-no" />
+      )}
+      <div
+        className={cn(
+          "text-sm font-semibold",
+          tone === "error" ? "text-no" : "text-secondary-fg"
+        )}
+      >
+        {title}
+      </div>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted-fg">{detail}</p>
+      {hint && (
+        <p className="mx-auto mt-1 max-w-md font-mono text-xs text-dim">{hint}</p>
+      )}
+    </div>
+  );
+}

@@ -1,54 +1,45 @@
 "use client";
 
-import { MarketState, ParsedMarket } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { stateLabel, yesPriceBps } from "@/lib/contract";
 import Link from "next/link";
-
-function stateColor(state: MarketState) {
-  switch (state) {
-    case MarketState.Open: return "bg-green-500/10 text-green-500 border-green-500/20";
-    case MarketState.Proposed: return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
-    case MarketState.Disputed: return "bg-red-500/10 text-red-500 border-red-500/20";
-    case MarketState.Resolved: return "bg-gray-500/10 text-gray-500 border-gray-500/20";
-  }
-}
+import { ParsedMarket, MarketState } from "@/lib/types";
+import { yesPriceBps } from "@/lib/contract";
+import { cents, shortDate } from "@/lib/format";
+import { CategoryChip, StatusBadge, SplitBar } from "@/components/market/primitives";
 
 export function MarketCard({ market }: { market: ParsedMarket }) {
-  const yesPrice = yesPriceBps(market) / 100;
-  const noPrice = 100 - yesPrice;
+  const yes = yesPriceBps(market) / 10000;
+  const showStatus = market.state !== MarketState.Open;
 
   return (
-    <Link href={`/market/${market.id}`}>
-      <Card className="hover:border-primary/50 transition-colors cursor-pointer">
-        <CardHeader className="pb-2">
-          <div className="flex items-start justify-between gap-2">
-            <CardTitle className="text-base leading-tight line-clamp-2">
-              {market.question}
-            </CardTitle>
-            <Badge variant="outline" className={stateColor(market.state)}>
-              {stateLabel(market.state)}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{market.category}</span>
-            <div className="flex gap-3">
-              <span className="text-green-500 font-medium">
-                YES {yesPrice.toFixed(0)}%
-              </span>
-              <span className="text-red-500 font-medium">
-                NO {noPrice.toFixed(0)}%
-              </span>
-            </div>
-          </div>
-          <div className="mt-2 text-xs text-muted-foreground">
-            Pool: {market.collateralLocked.toLocaleString()} USDC
-          </div>
-        </CardContent>
-      </Card>
+    <Link
+      href={`/market/${market.id}`}
+      className="group flex flex-col rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/50"
+    >
+      <div className="mb-2.5 flex items-center gap-2">
+        <CategoryChip category={market.category} />
+        {showStatus ? (
+          <StatusBadge state={market.state} />
+        ) : (
+          <span className="font-mono text-[10px] text-dim">
+            Closes {shortDate(market.lockTime)}
+          </span>
+        )}
+      </div>
+
+      <div className="mb-3.5 line-clamp-2 min-h-[2.6em] text-[15px] font-semibold leading-snug tracking-[-0.01em]">
+        {market.question}
+      </div>
+
+      <SplitBar yes={yes} className="mb-3" />
+
+      <div className="mt-auto flex gap-2">
+        <div className="flex-1 rounded-md bg-[color:var(--yes)]/12 py-2.5 text-center font-mono text-xs font-semibold text-yes">
+          Yes · {cents(yes)}
+        </div>
+        <div className="flex-1 rounded-md bg-[color:var(--no)]/12 py-2.5 text-center font-mono text-xs font-semibold text-no">
+          No · {cents(1 - yes)}
+        </div>
+      </div>
     </Link>
   );
 }

@@ -1,0 +1,61 @@
+"use client";
+
+import {
+  StellarWalletsKit,
+  Networks,
+} from "@creit.tech/stellar-wallets-kit";
+import { FreighterModule } from "@creit.tech/stellar-wallets-kit/modules/freighter";
+import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
+import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
+import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
+import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
+import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
+import { config } from "./stellar";
+
+const NETWORK =
+  config.networkPassphrase === Networks.PUBLIC
+    ? Networks.PUBLIC
+    : Networks.TESTNET;
+
+const SELECTED_WALLET_KEY = "orakel:selectedWalletId";
+
+let initialized = false;
+
+/**
+ * Lazily initialise the Stellar Wallets Kit exactly once, in the browser only.
+ * The kit uses a static/singleton API (v2.x), so init must not run on the
+ * server. We register the common testnet-capable hot wallets.
+ */
+export function ensureKit(): typeof StellarWalletsKit {
+  if (typeof window === "undefined") {
+    throw new Error("Wallet kit is only available in the browser");
+  }
+  if (!initialized) {
+    StellarWalletsKit.init({
+      network: NETWORK,
+      selectedWalletId:
+        localStorage.getItem(SELECTED_WALLET_KEY) ?? undefined,
+      modules: [
+        new FreighterModule(),
+        new xBullModule(),
+        new AlbedoModule(),
+        new RabetModule(),
+        new LobstrModule(),
+        new HanaModule(),
+      ],
+    });
+    initialized = true;
+  }
+  return StellarWalletsKit;
+}
+
+export function rememberWallet(id: string | undefined) {
+  if (typeof window === "undefined") return;
+  if (id) localStorage.setItem(SELECTED_WALLET_KEY, id);
+  else localStorage.removeItem(SELECTED_WALLET_KEY);
+}
+
+export function getRememberedWallet(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(SELECTED_WALLET_KEY);
+}

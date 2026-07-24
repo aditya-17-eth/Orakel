@@ -1,0 +1,251 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ReferenceLine,
+  CartesianGrid,
+} from "recharts";
+import { fetchTrades, type ChartRange } from "@/lib/api";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+const RANGES: ChartRange[] = ["1H", "24H", "ALL"];
+
+interface Row {
+  t: number;
+  yes: number; // percent 0..100
+  volume: number;
+}
+
+export function MarketCharts({
+  marketId,
+  liveYes,
+  resolveTime,
+}: {
+  marketId: number;
+  liveYes: number; // fraction 0..1
+  resolveTime: Date;
+}) {
+  const [range, setRange] = useState<ChartRange>("ALL");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [domain, setDomain] = useState<[number, number]>([0, 0]);
+  const [hasTrades, setHasTrades] = useState(false);
+  const [configured, setConfigured] = useState(true);
+  const [loading, setLoading] = useState(true);
+
+  const resolveMs = resolveTime.getTime();
+
+  // Fetch trades and derive the display series here (in the effect) so no
+  // impure `Date.now()` is called during render.
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetchTrades(marketId, range)
+      .then((res) => {
+        if (cancelled) return;
+        setConfigured(res.configured);
+        setHasTrades(res.points.length > 0);
+        const now = Date.now();
+        const base: Row[] = res.points.map((p) => ({
+          t: p.t,
+          yes: p.yes * 100,
+          volume: p.volume,
+        }));
+        // Anchor the series to the live on-chain price as the final point.
+        if (base.length === 0 || now - base[base.length - 1].t > 1000) {
+          base.push({ t: now, yes: liveYes * 100, volume: 0 });
+        }
+        setRows(base);
+        const min = base.length ? base[0].t : now - 3600_000;
+        const max = base.length ? Math.max(base[base.length - 1].t, resolveMs) : now;
+        setDomain([min, max]);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRows([]);
+          setHasTrades(false);
+        }
+      })
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [marketId, range, liveYes, resolveMs]);
+
+  const fmtTime = (t: number) => {
+    const d = new Date(t);
+    if (range === "ALL")
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+          YES probability
+        </div>
+        <div className="flex gap-1 rounded-md border border-border-strong p-0.5">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              onClick={() => setRange(r)}
+              className={cn(
+                "rounded px-2.5 py-1 font-mono text-[11px] transition-colors",
+                range === r
+                  ? "bg-surface-raised text-foreground"
+                  : "text-muted-fg hover:text-secondary-fg"
+              )}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <Skeleton className="h-[220px] w-full" />
+      ) : !configured ? (
+        <ChartEmpty
+          title="Chart data unavailable"
+          hint="The event indexer is not configured for this environment."
+        />
+      ) : !hasTrades ? (
+        <ChartEmpty
+          title="No trades yet"
+          hint="The probability line will appear after the first trade."
+        />
+      ) : (
+        <>
+          {/* Probability */}
+          <div className="h-[190px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
+                <defs>
+                  <linearGradient id="probFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.32} />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <XAxis
+                  dataKey="t"
+                  type="number"
+                  scale="time"
+                  domain={domain}
+                  tickFormatter={fmtTime}
+                  tick={{ fill: "var(--dim)", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  stroke="var(--border-strong)"
+                  minTickGap={40}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                  tickFormatter={(v) => `${v}%`}
+                  tick={{ fill: "var(--dim)", fontSize: 10, fontFamily: "var(--font-mono)" }}
+                  stroke="var(--border-strong)"
+                  width={44}
+                />
+                <Tooltip
+                  content={<PriceTooltip fmtTime={fmtTime} />}
+                  cursor={{ stroke: "var(--border-stronger)" }}
+                />
+                <ReferenceLine
+                  x={resolveMs}
+                  stroke="var(--muted-fg)"
+                  strokeDasharray="4 4"
+                  label={{
+                    value: "Resolves",
+                    position: "insideTopRight",
+                    fill: "var(--muted-fg)",
+                    fontSize: 10,
+                    fontFamily: "var(--font-mono)",
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="yes"
+                  stroke="var(--primary)"
+                  strokeWidth={2}
+                  fill="url(#probFill)"
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* Volume (shared x domain) */}
+          <div className="mt-1 h-[70px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={rows} margin={{ top: 0, right: 6, bottom: 0, left: -18 }}>
+                <XAxis
+                  dataKey="t"
+                  type="number"
+                  scale="time"
+                  domain={domain}
+                  hide
+                />
+                <YAxis hide domain={[0, "dataMax"]} width={44} />
+                <Tooltip
+                  content={<VolumeTooltip fmtTime={fmtTime} />}
+                  cursor={{ fill: "var(--surface-raised)" }}
+                />
+                <Bar dataKey="volume" fill="var(--border-stronger)" isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
+            Volume
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ChartEmpty({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div className="flex h-[220px] flex-col items-center justify-center rounded-lg border border-dashed border-border-strong text-center">
+      <div className="text-sm font-semibold text-secondary-fg">{title}</div>
+      <div className="mt-1 max-w-xs px-4 text-xs text-muted-fg">{hint}</div>
+    </div>
+  );
+}
+
+interface TipProps {
+  active?: boolean;
+  payload?: Array<{ payload: Row }>;
+  fmtTime: (t: number) => string;
+}
+
+function PriceTooltip({ active, payload, fmtTime }: TipProps) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  return (
+    <div className="rounded-md border border-border-strong bg-background px-2.5 py-1.5 font-mono text-[11px] shadow-lg">
+      <div className="text-primary">{row.yes.toFixed(1)}% YES</div>
+      <div className="text-dim">{fmtTime(row.t)}</div>
+    </div>
+  );
+}
+
+function VolumeTooltip({ active, payload, fmtTime }: TipProps) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  if (!row.volume) return null;
+  return (
+    <div className="rounded-md border border-border-strong bg-background px-2.5 py-1.5 font-mono text-[11px] shadow-lg">
+      <div className="text-secondary-fg">${row.volume.toFixed(2)} vol</div>
+      <div className="text-dim">{fmtTime(row.t)}</div>
+    </div>
+  );
+}

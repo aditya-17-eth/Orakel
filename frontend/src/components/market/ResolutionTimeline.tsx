@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { ExternalLink } from "lucide-react";
+import { ParsedMarket, MarketState, Outcome } from "@/lib/types";
+import { fetchTimeline } from "@/lib/api";
+import type { TimelineEvent } from "@/app/api/markets/[id]/timeline/route";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  dateTime,
+  usd,
+  truncateAddr,
+  STELLAR_EXPERT_TX,
+  STELLAR_EXPERT_ACCOUNT,
+} from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+type StepKey = "open" | "proposed" | "disputed" | "resolved";
+
+interface Step {
+  key: StepKey;
+  label: string;
+  reached: boolean;
+  actorLabel?: string;
+  actor?: string;
+  bond?: number;
+  ts?: number | null;
+  txHash?: string | null;
+  outcome?: string;
+  note?: string;
+  dominant?: boolean; // Disputed → the product's core moment
+}
+
+function outcomeName(o: number | null | undefined): string {
+  if (o === Outcome.Yes) return "YES";
+  if (o === Outcome.No) return "NO";
+  if (o === Outcome.Void) return "VOID";
+  return "—";
+}
+
+export function ResolutionTimeline({ market }: { market: ParsedMarket }) {
+  const [events, setEvents] = useState<TimelineEvent[] | null>(null);
+  const [configured, setConfigured] = useState(true);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTimeline(market.id)
+      .then((res) => {
+        if (cancelled) return;
+        setEvents(res.events);
+        setConfigured(res.configured);
+      })
+      .catch(() => !cancelled && setEvents([]))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [market.id]);
+
+  const steps = buildSteps(market, events ?? []);
+
+  return (
+    <div className="rounded-xl border border-border bg-surface p-5">
+      <div className="mb-5 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+        Resolution timeline
+      </div>
+
+      {loading ? (
+        <div className="flex flex-col gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 w-full" />
+          ))}
+        </div>
+      ) : (
+        <ol className="relative flex flex-col gap-3">
+          {steps.map((step, i) => (
+            <StepRow key={step.key} step={step} index={i} isLast={i === steps.length - 1} />
+          ))}
+        </ol>
+      )}
+
+      {!configured && (
+        <p className="mt-4 font-mono text-[11px] text-dim">
+          Actor and tx details are unavailable — indexer not configured.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StepRow({
+  step,
+  index,
+  isLast,
+}: {
+  step: Step;
+  index: number;
+  isLast: boolean;
+}) {
+  const reached = step.reached;
+  const dominant = step.dominant && reached;
+
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.08, duration: 0.35, ease: "easeOut" }}
+      className="relative flex gap-4"
+    >
+      {/* rail */}
+      <div className="flex flex-col items-center">
+        <motion.span
+          initial={false}
+          animate={
+            dominant
+              ? { scale: [1, 1.15, 1], transition: { duration: 1.6, repeat: Infinity } }
+              : { scale: 1 }
+          }
+          className={cn(
+            "mt-1 h-3 w-3 shrink-0 rounded-full ring-4",
+            dominant
+              ? "bg-no ring-[color:var(--no)]/20"
+              : reached
+                ? "bg-primary ring-[color:var(--primary)]/15"
+                : "bg-surface-raised ring-transparent"
+          )}
+        />
+        {!isLast && (
+          <span
+            className={cn(
+              "mt-1 w-px flex-1",
+              reached ? "bg-border-stronger" : "bg-border"
+            )}
+          />
+        )}
+      </div>
+
+      {/* card */}
+      <div
+        className={cn(
+          "mb-1 flex-1 rounded-lg border px-4 py-3 transition-colors",
+          dominant
+            ? "border-[color:var(--no)]/45 bg-[color:var(--no)]/8 shadow-[0_0_0_1px_var(--no)]/10"
+            : reached
+              ? "border-border-strong bg-surface-raised/40"
+              : "border-dashed border-border bg-transparent"
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              "font-semibold",
+              dominant ? "text-no text-[15px]" : reached ? "text-foreground text-sm" : "text-dim text-sm"
+            )}
+          >
+            {step.label}
+          </span>
+          {step.ts ? (
+            <span className="shrink-0 font-mono text-[11px] text-dim">
+              {dateTime(new Date(step.ts))}
+            </span>
+          ) : (
+            !reached && (
+              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wide text-dim">
+                Pending
+              </span>
+            )
+          )}
+        </div>
+
+        {step.outcome && (
+          <div className="mt-1 font-mono text-[12px] text-secondary-fg">
+            Outcome:{" "}
+            <span className={cn(step.outcome === "YES" ? "text-yes" : step.outcome === "NO" ? "text-no" : "text-muted-fg")}>
+              {step.outcome}
+            </span>
+          </div>
+        )}
+
+        {step.note && (
+          <div
+            className={cn(
+              "mt-1 text-[12px]",
+              dominant ? "font-medium text-no" : "text-muted-fg"
+            )}
+          >
+            {step.note}
+          </div>
+        )}
+
+        {(step.actor || step.bond != null || step.txHash) && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-fg">
+            {step.actor && (
+              <a
+                href={STELLAR_EXPERT_ACCOUNT(step.actor)}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-secondary-fg"
+              >
+                {step.actorLabel ?? "By"} {truncateAddr(step.actor)}
+              </a>
+            )}
+            {step.bond != null && (
+              <span>
+                Bond <span className="text-secondary-fg">{usd(step.bond)}</span>
+              </span>
+            )}
+            {step.txHash && (
+              <a
+                href={STELLAR_EXPERT_TX(step.txHash)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:text-primary-hover"
+              >
+                tx <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </motion.li>
+  );
+}
+
+function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
+  const first = (name: string) => events.find((e) => e.name === name);
+  const mktNew = first("mkt_new");
+  const propose = first("propose");
+  const dispute = first("dispute");
+  const final = first("final");
+  const arb = first("arb_res");
+  const resolved = arb ?? final;
+
+  const disputed = !!dispute || market.state === MarketState.Disputed;
+  const overturned =
+    !!arb && propose != null && arb.outcome != null && arb.outcome !== propose.outcome;
+
+  // dispute delay ("disputed in 8s")
+  let disputeNote: string | undefined;
+  if (dispute?.ts && propose?.ts) {
+    const secs = Math.max(0, Math.round((dispute.ts - propose.ts) / 1000));
+    disputeNote = `Challenged ${secs}s after the proposal.`;
+  }
+
+  // resolution note (bond forfeiture)
+  let resolvedNote: string | undefined;
+  if (disputed && resolved) {
+    resolvedNote = overturned
+      ? "Arbiters overturned the proposal — proposer's bond forfeited to the disputer."
+      : "Arbiters upheld the proposal — disputer's bond forfeited to the proposer.";
+  }
+
+  const open: Step = {
+    key: "open",
+    label: "Open",
+    reached: true,
+    ts: mktNew?.ts ?? null,
+    txHash: mktNew?.txHash,
+    bond: mktNew?.amount != null ? undefined : undefined,
+    note: "Market opened for trading.",
+  };
+
+  const proposedStep: Step = {
+    key: "proposed",
+    label: "Proposed",
+    reached:
+      !!propose ||
+      market.state === MarketState.Proposed ||
+      market.state === MarketState.Disputed ||
+      market.state === MarketState.Resolved,
+    actorLabel: "Proposer",
+    actor: propose?.actor ?? (market.proposer || undefined),
+    bond: market.bond || undefined,
+    ts: propose?.ts ?? null,
+    txHash: propose?.txHash,
+    outcome: outcomeName(propose?.outcome ?? market.proposedOutcome),
+  };
+
+  const disputedStep: Step = {
+    key: "disputed",
+    label: disputed ? "Disputed" : "Dispute window",
+    reached: disputed,
+    dominant: true,
+    actorLabel: "Disputer",
+    actor: dispute?.actor ?? (market.disputer || undefined),
+    bond: disputed ? market.bond || undefined : undefined,
+    ts: dispute?.ts ?? null,
+    txHash: dispute?.txHash,
+    note: disputed
+      ? disputeNote
+      : "No dispute — proposal stood through the challenge window.",
+  };
+
+  const resolvedStep: Step = {
+    key: "resolved",
+    label: overturned ? "Resolved · Overturned" : "Resolved",
+    reached: market.state === MarketState.Resolved || !!resolved,
+    ts: resolved?.ts ?? null,
+    txHash: resolved?.txHash,
+    outcome: outcomeName(resolved?.outcome ?? market.outcome),
+    note: resolvedNote,
+  };
+
+  return [open, proposedStep, disputedStep, resolvedStep];
+}
