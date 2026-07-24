@@ -70,7 +70,7 @@ export default function MarketDetailPage() {
 
   if (!market) {
     return (
-      <div className="mx-auto max-w-[1320px] px-5 py-20 text-center sm:px-10">
+      <div className="mx-auto max-w-[1320px] px-4 py-20 text-center sm:px-10">
         <div className="text-lg font-semibold">Market not found</div>
         <p className="mt-1 text-sm text-muted-fg">
           Market #{params.id} doesn’t exist on-chain.
@@ -88,29 +88,33 @@ export default function MarketDetailPage() {
   const yes = displayYesFraction(market);
 
   return (
-    <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
+    <div className="relative mx-auto max-w-[1320px] px-4 py-6 sm:px-10 sm:py-8">
+      <div
+        aria-hidden="true"
+        className="signal-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 opacity-20"
+      />
       <Link
         href="/markets"
-        className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-fg transition-colors hover:text-secondary-fg"
+        className="mb-5 inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-3 text-sm text-muted-fg transition-colors hover:text-secondary-fg sm:mb-6"
       >
-        <ArrowLeft className="h-4 w-4" /> Markets
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Markets
       </Link>
 
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-3">
-        <div className="flex items-center gap-2">
+      <div className="mb-7 flex flex-col gap-3 border-b border-border pb-7">
+        <div className="flex flex-wrap items-center gap-2">
           <CategoryChip category={market.category} />
           <StatusBadge state={market.state} />
           {market.outcome != null && <OutcomePill outcome={market.outcome} />}
         </div>
-        <h1 className="max-w-3xl text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">
+        <h1 className="max-w-4xl text-2xl font-semibold leading-[1.12] tracking-[-0.035em] text-balance sm:text-4xl">
           {market.question}
         </h1>
-        <div className="flex items-baseline gap-3">
-          <span className="font-mono text-4xl font-semibold text-yes">
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-mono text-5xl font-semibold tracking-[-0.07em] text-yes sm:text-6xl">
             {cents(yes)}
           </span>
-          <span className="font-mono text-sm text-muted-fg">
+          <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-fg sm:text-sm">
             YES · {cents(1 - yes)} NO
           </span>
         </div>
@@ -125,10 +129,12 @@ export default function MarketDetailPage() {
             resolveTime={market.resolveTime}
           />
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="Volume" value={volume != null ? compactUsd(volume) : "—"} />
             <Stat label="Liquidity" value={compactUsd(market.collateralLocked)} />
-            <Stat label="Resolves" value={dateTime(market.resolveTime)} small />
+            <div className="col-span-2 sm:col-span-1">
+              <Stat label="Resolves" value={dateTime(market.resolveTime)} small />
+            </div>
           </div>
 
           <ResolutionTimeline market={market} />
@@ -161,7 +167,7 @@ function Stat({
   small?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+    <div className="h-full rounded-xl border border-border bg-surface px-4 py-3">
       <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
         {label}
       </div>
@@ -209,7 +215,7 @@ function PositionCard({ position }: { position: ParsedPosition }) {
 
 function DetailSkeleton() {
   return (
-    <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
+    <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-10 sm:py-8">
       <Skeleton className="mb-6 h-5 w-24" />
       <div className="mb-6 flex flex-col gap-3">
         <Skeleton className="h-5 w-40" />
@@ -219,10 +225,10 @@ function DetailSkeleton() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
           <Skeleton className="h-[300px] w-full rounded-xl" />
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Skeleton className="h-16" />
             <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+            <Skeleton className="col-span-2 h-16 sm:col-span-1" />
           </div>
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>

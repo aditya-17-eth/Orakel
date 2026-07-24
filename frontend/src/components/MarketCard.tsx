@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { ParsedMarket, MarketState } from "@/lib/types";
 import { yesPriceBps } from "@/lib/contract";
 import { cents, shortDate } from "@/lib/format";
@@ -13,9 +14,13 @@ export function MarketCard({ market }: { market: ParsedMarket }) {
   return (
     <Link
       href={`/market/${market.id}`}
-      className="group flex flex-col rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/50"
+      className="group relative flex h-full min-h-[210px] flex-col overflow-hidden rounded-2xl border border-border bg-surface p-4 transition-[border-color,transform,box-shadow] hover:-translate-y-1 hover:border-primary/45 hover:shadow-[0_18px_55px_rgba(0,0,0,0.24)] focus-visible:ring-2 focus-visible:ring-primary sm:p-5"
     >
-      <div className="mb-2.5 flex items-center gap-2">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-primary/0 blur-3xl transition-colors duration-300 group-hover:bg-primary/10"
+      />
+      <div className="relative mb-3 flex items-center gap-2">
         <CategoryChip category={market.category} />
         {showStatus ? (
           <StatusBadge state={market.state} />
@@ -24,19 +29,23 @@ export function MarketCard({ market }: { market: ParsedMarket }) {
             Closes {shortDate(market.lockTime)}
           </span>
         )}
+        <ArrowUpRight
+          className="ml-auto h-4 w-4 text-dim transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
+          aria-hidden="true"
+        />
       </div>
 
-      <div className="mb-3.5 line-clamp-2 min-h-[2.6em] text-[15px] font-semibold leading-snug tracking-[-0.01em]">
+      <div className="relative mb-4 line-clamp-3 min-h-[3.9em] text-base font-semibold leading-snug tracking-[-0.015em] text-pretty">
         {market.question}
       </div>
 
-      <SplitBar yes={yes} className="mb-3" />
+      <SplitBar yes={yes} className="relative mb-3" />
 
-      <div className="mt-auto flex gap-2">
-        <div className="flex-1 rounded-md bg-[color:var(--yes)]/12 py-2.5 text-center font-mono text-xs font-semibold text-yes">
+      <div className="relative mt-auto flex gap-2">
+        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-yes/10 bg-[color:var(--yes)]/10 py-2.5 text-center font-mono text-xs font-semibold text-yes transition-colors group-hover:border-yes/20">
           Yes · {cents(yes)}
         </div>
-        <div className="flex-1 rounded-md bg-[color:var(--no)]/12 py-2.5 text-center font-mono text-xs font-semibold text-no">
+        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-no/10 bg-[color:var(--no)]/10 py-2.5 text-center font-mono text-xs font-semibold text-no transition-colors group-hover:border-no/20">
           No · {cents(1 - yes)}
         </div>
       </div>

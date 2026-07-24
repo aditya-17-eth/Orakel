@@ -4,7 +4,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { WalletProvider } from "@/components/WalletProvider";
+import { ClientOnlyWalletProvider } from "@/components/ClientOnlyWalletProvider";
 
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
@@ -32,14 +32,23 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`dark ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        <WalletProvider>
+        <a
+          href="#main-content"
+          className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-transform focus:translate-y-0"
+        >
+          Skip to Content
+        </a>
+        <ClientOnlyWalletProvider>
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <main id="main-content" className="flex-1 pb-20 md:pb-0">
+            {children}
+          </main>
           <Footer />
-        </WalletProvider>
+        </ClientOnlyWalletProvider>
         <Toaster theme="dark" position="bottom-right" />
       </body>
     </html>
