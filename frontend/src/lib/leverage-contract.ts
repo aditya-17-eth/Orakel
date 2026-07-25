@@ -5,6 +5,10 @@ import {
   rpc,
   stroopToUSDC,
 } from "./stellar";
+import {
+  buildRestoreFootprintTx,
+  RestoreFootprintRequiredError,
+} from "./contract";
 
 const READ_SOURCE =
   "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -185,6 +189,15 @@ async function simulateWrite(
     .setTimeout(180)
     .build();
   const simulation = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(simulation)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        simulation.restorePreamble.transactionData,
+        simulation.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(simulation)) {
     throw new Error(`Leverage simulation failed: ${simulation.error}`);
   }

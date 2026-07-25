@@ -23,7 +23,43 @@
         }
       ]
     ],
-    [],
+    [
+      [
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+        {
+          "function": {
+            "contract_fn": {
+              "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+              "function_name": "initialize",
+              "args": [
+                {
+                  "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                },
+                {
+                  "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4"
+                },
+                {
+                  "address": "CBUSYNQKASUYFWYC3M2GUEDMX4AIVWPALDBYJPNK6554BREHTGZ2IUNF"
+                },
+                {
+                  "u32": 100
+                },
+                {
+                  "u32": 100
+                },
+                {
+                  "i128": {
+                    "hi": 0,
+                    "lo": 10000000000
+                  }
+                }
+              ]
+            }
+          },
+          "sub_invocations": []
+        }
+      ]
+    ],
     [
       [
         "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
@@ -68,7 +104,7 @@
                   "symbol": "football"
                 },
                 {
-                  "string": "ipfs://criteria-cid"
+                  "string": "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx"
                 },
                 {
                   "u64": 10000
@@ -88,7 +124,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 500000000
+                    "lo": 10000000000
                   }
                 },
                 {
@@ -121,7 +157,7 @@
                   "symbol": "football"
                 },
                 {
-                  "string": "ipfs://criteria-cid"
+                  "string": "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx"
                 },
                 {
                   "u64": 10000
@@ -141,7 +177,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 500000000
+                    "lo": 10000000000
                   }
                 },
                 {
@@ -196,7 +232,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 1000000000
+                    "lo": 20000000000
                   }
                 }
               ]
@@ -243,7 +279,7 @@
                     {
                       "i128": {
                         "hi": 0,
-                        "lo": 500000000
+                        "lo": 10000000000
                       }
                     }
                   ]
@@ -400,6 +436,39 @@
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
             "key": {
               "ledger_key_nonce": {
+                "nonce": 4270020994084947596
+              }
+            },
+            "durability": "temporary"
+          }
+        },
+        [
+          {
+            "last_modified_ledger_seq": 0,
+            "data": {
+              "contract_data": {
+                "ext": "v0",
+                "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+                "key": {
+                  "ledger_key_nonce": {
+                    "nonce": 4270020994084947596
+                  }
+                },
+                "durability": "temporary",
+                "val": "void"
+              }
+            },
+            "ext": "v0"
+          },
+          6311999
+        ]
+      ],
+      [
+        {
+          "contract_data": {
+            "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+            "key": {
+              "ledger_key_nonce": {
                 "nonce": 4837995959683129791
               }
             },
@@ -511,7 +580,7 @@
             },
             "ext": "v0"
           },
-          1036800
+          6307200
         ]
       ],
       [
@@ -558,7 +627,7 @@
                       "val": {
                         "i128": {
                           "hi": 0,
-                          "lo": 500000000
+                          "lo": 10000000000
                         }
                       }
                     },
@@ -586,7 +655,7 @@
                         "symbol": "criteria_ref"
                       },
                       "val": {
-                        "string": "ipfs://criteria-cid"
+                        "string": "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx"
                       }
                     },
                     {
@@ -745,7 +814,52 @@
             },
             "ext": "v0"
           },
-          1036800
+          6307200
+        ]
+      ],
+      [
+        {
+          "contract_data": {
+            "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+            "key": {
+              "vec": [
+                {
+                  "symbol": "MarketQuestion"
+                },
+                {
+                  "string": "Will Team A beat Team B?"
+                }
+              ]
+            },
+            "durability": "persistent"
+          }
+        },
+        [
+          {
+            "last_modified_ledger_seq": 0,
+            "data": {
+              "contract_data": {
+                "ext": "v0",
+                "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+                "key": {
+                  "vec": [
+                    {
+                      "symbol": "MarketQuestion"
+                    },
+                    {
+                      "string": "Will Team A beat Team B?"
+                    }
+                  ]
+                },
+                "durability": "persistent",
+                "val": {
+                  "u64": 0
+                }
+              }
+            },
+            "ext": "v0"
+          },
+          6307200
         ]
       ],
       [
@@ -830,7 +944,7 @@
                         "val": {
                           "i128": {
                             "hi": 0,
-                            "lo": 500000000
+                            "lo": 10000000000
                           }
                         }
                       },
@@ -892,7 +1006,7 @@
             },
             "ext": "v0"
           },
-          518400
+          6307200
         ]
       ],
       [
@@ -901,7 +1015,7 @@
             "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
             "key": {
               "ledger_key_nonce": {
-                "nonce": 4270020994084947596
+                "nonce": 8370022561469687789
               }
             },
             "durability": "temporary"
@@ -916,7 +1030,7 @@
                 "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
                 "key": {
                   "ledger_key_nonce": {
-                    "nonce": 4270020994084947596
+                    "nonce": 8370022561469687789
                   }
                 },
                 "durability": "temporary",
@@ -1045,7 +1159,7 @@
                       "val": {
                         "i128": {
                           "hi": 0,
-                          "lo": 10500000000
+                          "lo": 20000000000
                         }
                       }
                     },
@@ -1118,7 +1232,7 @@
                       "val": {
                         "i128": {
                           "hi": 0,
-                          "lo": 500000000
+                          "lo": 10000000000
                         }
                       }
                     },
@@ -1277,7 +1391,7 @@
             },
             "ext": "v0"
           },
-          518400
+          6307200
         ]
       ]
     ]
@@ -1441,7 +1555,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 500000000
+                    "lo": 10000000000
                   }
                 }
               ]
@@ -1591,7 +1705,7 @@
                   "symbol": "football"
                 },
                 {
-                  "string": "ipfs://criteria-cid"
+                  "string": "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx"
                 },
                 {
                   "u64": 10000
@@ -1611,7 +1725,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 500000000
+                    "lo": 10000000000
                   }
                 },
                 {
@@ -1732,13 +1846,35 @@
               },
               {
                 "u64": 0
+              },
+              {
+                "symbol": "football"
               }
             ],
             "data": {
-              "i128": {
-                "hi": 0,
-                "lo": 10000000000
-              }
+              "vec": [
+                {
+                  "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM"
+                },
+                {
+                  "i128": {
+                    "hi": 0,
+                    "lo": 10000000000
+                  }
+                },
+                {
+                  "i128": {
+                    "hi": 0,
+                    "lo": 10000000000
+                  }
+                },
+                {
+                  "u64": 10000
+                },
+                {
+                  "u64": 20000
+                }
+              ]
             }
           }
         }
@@ -1794,7 +1930,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 1000000000
+                    "lo": 20000000000
                   }
                 }
               ]
@@ -1828,7 +1964,7 @@
             "data": {
               "i128": {
                 "hi": 0,
-                "lo": 1000000000
+                "lo": 20000000000
               }
             }
           }
@@ -1922,7 +2058,7 @@
                 {
                   "i128": {
                     "hi": 0,
-                    "lo": 500000000
+                    "lo": 10000000000
                   }
                 }
               ]
@@ -1956,7 +2092,7 @@
             "data": {
               "i128": {
                 "hi": 0,
-                "lo": 500000000
+                "lo": 10000000000
               }
             }
           }

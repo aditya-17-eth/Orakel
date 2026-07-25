@@ -7,9 +7,6 @@ import {
 import { FreighterModule } from "@creit.tech/stellar-wallets-kit/modules/freighter";
 import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
 import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
-import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
-import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
-import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
 import { config } from "./stellar";
 
 const NETWORK =
@@ -24,7 +21,7 @@ let initialized = false;
 /**
  * Lazily initialise the Stellar Wallets Kit exactly once, in the browser only.
  * The kit uses a static/singleton API (v2.x), so init must not run on the
- * server. We register the common testnet-capable hot wallets.
+ * server. Only the three reviewed adapters required by Orakel are exposed.
  */
 export function ensureKit(): typeof StellarWalletsKit {
   if (typeof window === "undefined") {
@@ -39,9 +36,6 @@ export function ensureKit(): typeof StellarWalletsKit {
         new FreighterModule(),
         new xBullModule(),
         new AlbedoModule(),
-        new RabetModule(),
-        new LobstrModule(),
-        new HanaModule(),
       ],
     });
     initialized = true;

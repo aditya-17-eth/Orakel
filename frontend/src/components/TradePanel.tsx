@@ -12,7 +12,7 @@ import {
   getFeeBps,
   quoteBuy,
 } from "@/lib/contract";
-import { config, USDC_TO_stroop } from "@/lib/stellar";
+import { config, NETWORK_LABEL, USDC_TO_stroop } from "@/lib/stellar";
 import { ParsedMarket, MarketState } from "@/lib/types";
 import { cents, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -37,13 +37,13 @@ const ERROR_COPY: Record<TradeError["kind"], { title: string }> = {
 function errorMessage(e: TradeError): string {
   switch (e.kind) {
     case "wrong-network":
-      return "Your wallet isn’t on Stellar Testnet. Switch networks in your wallet and try again.";
+      return `Your wallet isn’t on Stellar ${NETWORK_LABEL}. Switch networks in your wallet and try again.`;
     case "wallet-locked":
       return "Your wallet is locked. Unlock it, then submit the order again.";
     case "insufficient-balance":
       return e.balance != null
-        ? `You have ${usd(e.balance)} test USDC — not enough for this order.`
-        : "You don’t have enough test USDC for this order.";
+        ? `You have ${usd(e.balance)} USDC — not enough for this order.`
+        : "You don’t have enough USDC for this order.";
     case "simulation":
       return `The network rejected the trade: ${e.detail}`;
     case "timeout":

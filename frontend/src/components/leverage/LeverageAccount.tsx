@@ -19,8 +19,11 @@ import {
   type LeverageRiskConfig,
   type ParsedLeveragePosition,
 } from "@/lib/leverage-contract";
-import { submitSignedTx } from "@/lib/contract";
-import { config, USDC_TO_stroop } from "@/lib/stellar";
+import {
+  isRestoreFootprintRequired,
+  submitSignedTx,
+} from "@/lib/contract";
+import { config, NETWORK_LABEL, USDC_TO_stroop } from "@/lib/stellar";
 import { MarketState, type ParsedMarket } from "@/lib/types";
 import { shortDate, usd } from "@/lib/format";
 
@@ -109,9 +112,23 @@ export function LeverageAccount({
     try {
       const walletNetwork = await getWalletNetwork();
       if (walletNetwork !== config.networkPassphrase) {
-        throw new Error("Switch your wallet to Stellar Testnet and try again.");
+        throw new Error(`Switch your wallet to Stellar ${NETWORK_LABEL} and try again.`);
       }
-      const xdr = await build();
+      let xdr: string;
+      try {
+        xdr = await build();
+      } catch (error) {
+        if (!isRestoreFootprintRequired(error)) throw error;
+        toast.loading("Restoring archived leverage storage…", {
+          id: "leverage-restore",
+        });
+        const signedRestore = await signTransaction(error.restoreXdr);
+        await submitSignedTx(signedRestore);
+        toast.success("Leverage storage restored.", {
+          id: "leverage-restore",
+        });
+        xdr = await build();
+      }
       const signed = await signTransaction(xdr);
       const { hash } = await submitSignedTx(signed);
       toast.success(`${success} · ${hash.slice(0, 8)}…`);
@@ -141,7 +158,7 @@ export function LeverageAccount({
           Leverage remains safely disabled until deployment
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-secondary-fg">
-          Build and deploy the isolated leverage-pool contract on Testnet,
+          Build and deploy the isolated leverage-pool contract on {NETWORK_LABEL},
           initialize it with the USDC and prediction-market addresses, then set{" "}
           <span className="font-mono text-foreground">
             NEXT_PUBLIC_LEVERAGE_CONTRACT_ID

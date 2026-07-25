@@ -20,7 +20,7 @@ lose principal. The contract bounds, but does not eliminate, that exposure with:
 - a 24-hour timelock for risk-parameter changes;
 - emergency pausing that never blocks exits;
 - an O(1) active-position index for permissionless liquidator workers;
-- 180-day persistent-entry TTL extensions and permissionless position keepalive.
+- 365-day persistent-entry TTL extensions and permissionless position keepalive.
 
 This is Testnet software and has not received an independent audit.
 

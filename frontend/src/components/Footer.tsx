@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { LogoMark } from "./Logo";
 import { GithubIcon, XIcon } from "./icons";
-import { NETWORK_LABEL, CONTRACT_ID } from "@/lib/stellar";
+import { NETWORK, NETWORK_LABEL, CONTRACT_ID } from "@/lib/stellar";
 
 const REPO = "https://github.com/aditya-17-eth/Orakel";
-const CONTRACT_EXPLORER = `https://stellar.expert/explorer/testnet/contract/${CONTRACT_ID}`;
+const CONTRACT_EXPLORER = `https://stellar.expert/explorer/${NETWORK}/contract/${CONTRACT_ID}`;
 
 function ColLink({ href, children }: { href: string; children: React.ReactNode }) {
   const external = href.startsWith("http");

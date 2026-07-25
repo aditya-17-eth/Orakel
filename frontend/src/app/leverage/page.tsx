@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { LeverageAction } from "@/components/leverage/LeverageAction";
 import { LeverageAccount } from "@/components/leverage/LeverageAccount";
 import { leverageEnabled } from "@/lib/leverage-contract";
+import { NETWORK_LABEL } from "@/lib/stellar";
 
 const STOPS = [1.5, 2, 2.5, 3];
 
@@ -121,7 +122,7 @@ export default function LeveragePage() {
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <p className="text-[13px] leading-relaxed text-secondary-fg">
           <span className="font-semibold text-warning">
-            Isolated Testnet lending.
+            Isolated {NETWORK_LABEL} lending.
           </span>{" "}
           {leverageEnabled()
             ? "Leveraged positions are executed and custodied by a separate pool contract. LPs can lose principal when binary positions settle below their debt."

@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { fetchProfile, postProfile } from "@/lib/api";
 import { buildProfileChallengeXdr } from "@/lib/profile-client";
 import { validateProfileInput, NAME_MAX, BIO_MAX } from "@/lib/profile";
-import { config } from "@/lib/stellar";
+import { config, NETWORK_LABEL } from "@/lib/stellar";
 import { STELLAR_EXPERT_ACCOUNT, truncateAddr } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -64,7 +64,7 @@ export default function ProfilePage() {
     try {
       const net = await getWalletNetwork();
       if (net !== config.networkPassphrase) {
-        setError("Switch your wallet to Stellar Testnet, then save again.");
+        setError(`Switch your wallet to Stellar ${NETWORK_LABEL}, then save again.`);
         return;
       }
       const issuedAt = Date.now();

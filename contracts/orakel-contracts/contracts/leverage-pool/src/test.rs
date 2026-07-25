@@ -6,9 +6,10 @@ use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
 use soroban_sdk::{token::StellarAssetClient, Address, Env, IntoVal, String, Symbol};
 
 const UNIT: i128 = 10_000_000;
-const MARKET_BOND: i128 = 50 * UNIT;
 const MARKET_SEED: i128 = 10_000 * UNIT;
+const MARKET_BOND: i128 = MARKET_SEED;
 const DISPUTE_WINDOW: u64 = 3_600;
+const CRITERIA_CID: &str = "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx";
 
 struct Setup {
     env: Env,
@@ -62,8 +63,8 @@ fn setup() -> Setup {
     let market_id = market.create_market(
         &admin,
         &String::from_str(&env, "Will the test outcome be YES?"),
-        &Symbol::new(&env, "testing"),
-        &String::from_str(&env, "ipfs://test-criteria"),
+        &Symbol::new(&env, "general"),
+        &String::from_str(&env, CRITERIA_CID),
         &10_000,
         &20_000,
         &DISPUTE_WINDOW,

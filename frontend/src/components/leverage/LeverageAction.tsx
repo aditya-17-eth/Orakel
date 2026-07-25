@@ -10,9 +10,14 @@ import {
   quoteLeverageOpen,
   type LeverageOpenQuote,
 } from "@/lib/leverage-contract";
-import { getUsdcBalance, submitSignedTx } from "@/lib/contract";
+import {
+  getUsdcBalance,
+  isRestoreFootprintRequired,
+  submitSignedTx,
+} from "@/lib/contract";
 import {
   config,
+  NETWORK_LABEL,
   stroopToUSDC,
   USDC_TO_stroop,
 } from "@/lib/stellar";
@@ -39,7 +44,7 @@ export function LeverageAction({
     signTransaction,
   } = useWallet();
   const [phase, setPhase] = useState<
-    "idle" | "quoting" | "signing" | "submitting"
+    "idle" | "quoting" | "restoring" | "signing" | "submitting"
   >("idle");
   const [quote, setQuote] = useState<LeverageOpenQuote | null>(null);
   const [quoteError, setQuoteError] = useState("");
@@ -100,7 +105,7 @@ export function LeverageAction({
       setPhase("quoting");
       const walletNetwork = await getWalletNetwork();
       if (walletNetwork !== config.networkPassphrase) {
-        throw new Error("Switch your wallet to Stellar Testnet and try again.");
+        throw new Error(`Switch your wallet to Stellar ${NETWORK_LABEL} and try again.`);
       }
       const balance = await getUsdcBalance(address);
       if (balance != null && balance < amount) {
@@ -109,13 +114,31 @@ export function LeverageAction({
         );
       }
 
-      const { xdr, quotedShares } = await buildOpenLeverageTx(
-        address,
-        market.id,
-        side === "yes",
-        USDC_TO_stroop(collateral),
-        Math.round(leverage * 10_000)
-      );
+      const build = () =>
+        buildOpenLeverageTx(
+          address,
+          market.id,
+          side === "yes",
+          USDC_TO_stroop(collateral),
+          Math.round(leverage * 10_000)
+        );
+      let built;
+      try {
+        built = await build();
+      } catch (error) {
+        if (!isRestoreFootprintRequired(error)) throw error;
+        setPhase("restoring");
+        toast.loading("Restoring archived leverage storage…", {
+          id: "leverage-open-restore",
+        });
+        const signedRestore = await signTransaction(error.restoreXdr);
+        await submitSignedTx(signedRestore);
+        toast.success("Leverage storage restored.", {
+          id: "leverage-open-restore",
+        });
+        built = await build();
+      }
+      const { xdr, quotedShares } = built;
       setPhase("signing");
       const signed = await signTransaction(xdr);
       setPhase("submitting");
@@ -147,10 +170,12 @@ export function LeverageAction({
         ? "Choose leverage above 1×"
         : phase === "quoting"
           ? "Simulating position…"
+          : phase === "restoring"
+            ? "Restoring position storage…"
           : phase === "signing"
             ? "Awaiting signature…"
             : phase === "submitting"
-              ? "Confirming on Testnet…"
+              ? `Confirming on ${NETWORK_LABEL}…`
               : `Open ${leverage}× ${side.toUpperCase()}`;
 
   return (

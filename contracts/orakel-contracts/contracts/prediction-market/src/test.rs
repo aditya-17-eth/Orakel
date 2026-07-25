@@ -1,13 +1,15 @@
 #![cfg(test)]
 
 use super::*;
+use soroban_sdk::testutils::storage::Persistent as _;
 use soroban_sdk::testutils::{Address as _, Ledger};
 use soroban_sdk::{token::StellarAssetClient, Address, Env, String, Symbol};
 
 const UNIT: i128 = 10_000_000; // 1 USDC at 7 decimals
-const BOND: i128 = 50 * UNIT;
+const BOND: i128 = 1_000 * UNIT;
 const SEED: i128 = 1_000 * UNIT;
 const DISPUTE_WINDOW: u64 = 3_600;
+const CRITERIA_CID: &str = "QmYwAPJzv5CZsnAzt8auVZRnGiPcqxnaGDbpJpCPnPHHRx";
 
 struct Setup {
     env: Env,
@@ -53,11 +55,11 @@ fn create_default_market(s: &Setup) -> u64 {
         &s.admin,
         &String::from_str(&s.env, "Will Team A beat Team B?"),
         &Symbol::new(&s.env, "football"),
-        &String::from_str(&s.env, "ipfs://criteria-cid"),
-        &10_000u64,          // lock_time
-        &20_000u64,          // resolve_time
-        &DISPUTE_WINDOW,     // dispute_window
-        &(500 * UNIT),       // position_cap
+        &String::from_str(&s.env, CRITERIA_CID),
+        &10_000u64,      // lock_time
+        &20_000u64,      // resolve_time
+        &DISPUTE_WINDOW, // dispute_window
+        &(500 * UNIT),   // position_cap
         &BOND,
         &SEED,
     )
@@ -312,4 +314,137 @@ fn slippage_protection_reverts() {
         .contract
         .try_buy(&id, &alice, &true, &(100 * UNIT), &(1_000 * UNIT));
     assert!(res.is_err()); // demanded impossible output
+}
+
+#[test]
+fn initialize_requires_the_admins_authorization() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let arbiter = Address::generate(&env);
+    let token_admin = Address::generate(&env);
+    let token_id = env.register_stellar_asset_contract_v2(token_admin);
+    let contract_id = env.register_contract(None, OrakelMarket);
+    let contract = OrakelMarketClient::new(&env, &contract_id);
+
+    assert!(contract
+        .try_initialize(&admin, &arbiter, &token_id.address(), &100, &100, &BOND,)
+        .is_err());
+}
+
+#[test]
+fn arbiter_rotation_is_timelocked() {
+    let s = setup();
+    let replacement = Address::generate(&s.env);
+    s.contract.set_arbiter(&replacement);
+
+    let pending = s.contract.get_pending_arbiter();
+    assert_eq!(pending.0, Some(replacement.clone()));
+    assert_eq!(pending.1, 1_000 + ARBITER_TIMELOCK);
+    assert!(s.contract.try_execute_arbiter().is_err());
+    assert_eq!(s.contract.get_arbiter(), s.arbiter);
+
+    warp(&s, pending.1);
+    s.contract.execute_arbiter();
+    assert_eq!(s.contract.get_arbiter(), replacement);
+    assert_eq!(s.contract.get_pending_arbiter(), (None, 0));
+}
+
+#[test]
+fn duplicate_market_is_rejected() {
+    let s = setup();
+    create_default_market(&s);
+    assert!(s
+        .contract
+        .try_create_market(
+            &s.admin,
+            &String::from_str(&s.env, "Will Team A beat Team B?"),
+            &Symbol::new(&s.env, "football"),
+            &String::from_str(&s.env, CRITERIA_CID),
+            &10_000u64,
+            &20_000u64,
+            &DISPUTE_WINDOW,
+            &(500 * UNIT),
+            &BOND,
+            &SEED,
+        )
+        .is_err());
+}
+
+#[test]
+fn malformed_market_metadata_is_rejected() {
+    let s = setup();
+    let create = |question: &str, category: &str, criteria: &str| {
+        s.contract.try_create_market(
+            &s.admin,
+            &String::from_str(&s.env, question),
+            &Symbol::new(&s.env, category),
+            &String::from_str(&s.env, criteria),
+            &10_000u64,
+            &20_000u64,
+            &DISPUTE_WINDOW,
+            &(500 * UNIT),
+            &BOND,
+            &SEED,
+        )
+    };
+
+    assert!(create("", "football", CRITERIA_CID).is_err());
+    assert!(create(" Will Team A beat Team B?", "football", CRITERIA_CID).is_err());
+    assert!(create("Will Team A beat Team B?", "casino", CRITERIA_CID).is_err());
+    assert!(create(
+        "Will Team A beat Team B?",
+        "football",
+        "https://example.com"
+    )
+    .is_err());
+}
+
+#[test]
+fn bond_must_cover_initial_liquidity() {
+    let s = setup();
+    assert!(s
+        .contract
+        .try_create_market(
+            &s.admin,
+            &String::from_str(&s.env, "Will the final score exceed two?"),
+            &Symbol::new(&s.env, "football"),
+            &String::from_str(&s.env, CRITERIA_CID),
+            &10_000u64,
+            &20_000u64,
+            &DISPUTE_WINDOW,
+            &(500 * UNIT),
+            &BOND,
+            &(2 * SEED),
+        )
+        .is_err());
+}
+
+#[test]
+fn signed_maintenance_extends_position_and_lp_ttl() {
+    let s = setup();
+    let id = create_default_market(&s);
+    let user = Address::generate(&s.env);
+    fund(&s, &user, 1_000 * UNIT);
+    s.contract.buy(&id, &user, &true, &(100 * UNIT), &0);
+    s.contract.add_liquidity(&id, &user, &(100 * UNIT));
+
+    s.env.ledger().with_mut(|ledger| {
+        ledger.sequence_number += PERSISTENT_TTL_EXTEND - PERSISTENT_TTL_THRESHOLD + 1;
+    });
+    s.contract.bump_user_ttl(&id, &user);
+
+    s.env.as_contract(&s.contract.address, || {
+        let position_ttl = s
+            .env
+            .storage()
+            .persistent()
+            .get_ttl(&DataKey::Position(id, user.clone()));
+        let lp_ttl = s
+            .env
+            .storage()
+            .persistent()
+            .get_ttl(&DataKey::LpShares(id, user.clone()));
+        assert!(position_ttl >= PERSISTENT_TTL_EXTEND - 1);
+        assert!(lp_ttl >= PERSISTENT_TTL_EXTEND - 1);
+    });
 }

@@ -9,9 +9,15 @@ import {
   buildRemoveLiquidityTx,
   buildClaimLpTx,
   getUserLpShares,
+  isRestoreFootprintRequired,
   submitSignedTx,
 } from "@/lib/contract";
-import { config, USDC_TO_stroop, USDC_DECIMALS } from "@/lib/stellar";
+import {
+  config,
+  NETWORK_LABEL,
+  USDC_TO_stroop,
+  USDC_DECIMALS,
+} from "@/lib/stellar";
 import { ParsedMarket, MarketState } from "@/lib/types";
 import { usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,7 +36,9 @@ export function LiquidityPanel({
   const [tab, setTab] = useState<"add" | "remove">("add");
   const [amount, setAmount] = useState("");
   const [lpShares, setLpShares] = useState(0); // base units
-  const [phase, setPhase] = useState<"idle" | "signing" | "submitting">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "restoring" | "signing" | "submitting"
+  >("idle");
   const [error, setError] = useState<string | null>(null);
 
   const loadLp = useCallback(async () => {
@@ -66,7 +74,7 @@ export function LiquidityPanel({
   async function ensureNetwork(): Promise<boolean> {
     const net = await getWalletNetwork();
     if (net !== config.networkPassphrase) {
-      setError("Switch your wallet to Stellar Testnet and try again.");
+      setError(`Switch your wallet to Stellar ${NETWORK_LABEL} and try again.`);
       return false;
     }
     return true;
@@ -77,7 +85,20 @@ export function LiquidityPanel({
     setError(null);
     try {
       if (!(await ensureNetwork())) return;
-      const xdr = await build();
+      let xdr: string;
+      try {
+        xdr = await build();
+      } catch (error) {
+        if (!isRestoreFootprintRequired(error)) throw error;
+        setPhase("restoring");
+        toast.loading("Restoring your LP position…", { id: "lp-restore" });
+        const signedRestore = await signTransaction(error.restoreXdr);
+        await submitSignedTx(signedRestore);
+        toast.success("LP position restored. Preparing claim…", {
+          id: "lp-restore",
+        });
+        xdr = await build();
+      }
       setPhase("signing");
       let signedXdr: string;
       try {
@@ -259,7 +280,7 @@ function ActionButton({
   connecting: boolean;
   connect: () => Promise<void>;
   busy: boolean;
-  phase: "idle" | "signing" | "submitting";
+  phase: "idle" | "restoring" | "signing" | "submitting";
   onClick: () => void;
   idleLabel: string;
   disabled?: boolean;
@@ -284,6 +305,8 @@ function ActionButton({
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
       {phase === "signing"
         ? "Awaiting signature…"
+        : phase === "restoring"
+          ? "Restoring your position…"
         : phase === "submitting"
           ? "Submitting…"
           : idleLabel}

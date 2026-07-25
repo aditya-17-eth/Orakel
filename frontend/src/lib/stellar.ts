@@ -22,14 +22,20 @@ export const config = {
   },
   mainnet: {
     horizonUrl: "https://horizon.stellar.org",
-    rpcUrl: process.env.NEXT_PUBLIC_STELLAR_MAINNET_RPC_URL || "",
+    rpcUrl:
+      process.env.NEXT_PUBLIC_RPC_URL ||
+      process.env.NEXT_PUBLIC_STELLAR_MAINNET_RPC_URL ||
+      "",
     networkPassphrase: StellarSdk.Networks.PUBLIC,
     friendbotUrl: null,
   },
 }[NETWORK]!;
 
-export const horizon = new StellarSdk.Horizon.Server(config.horizonUrl);
-export const rpc = new StellarSdk.rpc.Server(config.rpcUrl);
+if (NETWORK === "mainnet" && !config.rpcUrl.startsWith("https://")) {
+  throw new Error(
+    "NEXT_PUBLIC_RPC_URL must be a trusted HTTPS endpoint for Mainnet."
+  );
+}
 
 // Contract ID from env
 export const CONTRACT_ID =
@@ -48,7 +54,30 @@ export const LEVERAGE_CONTRACT_ID =
 export const ADMIN_ADDRESS = process.env.NEXT_PUBLIC_ADMIN_ADDRESS || "";
 
 // Test-USDC Stellar Asset Contract (SAC), 7 decimals.
-export const USDC_SAC = process.env.NEXT_PUBLIC_TEST_USDC_SAC || "";
+export const USDC_SAC =
+  process.env.NEXT_PUBLIC_USDC_SAC ||
+  (NETWORK === "testnet" ? process.env.NEXT_PUBLIC_TEST_USDC_SAC || "" : "");
+
+if (NETWORK === "mainnet") {
+  const requiredAddresses = [
+    ["NEXT_PUBLIC_ORAKEL_CONTRACT_ID", CONTRACT_ID, "C"],
+    ["NEXT_PUBLIC_LEVERAGE_CONTRACT_ID", LEVERAGE_CONTRACT_ID, "C"],
+    ["NEXT_PUBLIC_USDC_SAC", USDC_SAC, "C"],
+    ["NEXT_PUBLIC_ADMIN_ADDRESS", ADMIN_ADDRESS, "G"],
+  ] as const;
+  for (const [name, value, prefix] of requiredAddresses) {
+    const valid =
+      prefix === "C"
+        ? StellarSdk.StrKey.isValidContract(value)
+        : StellarSdk.StrKey.isValidEd25519PublicKey(value);
+    if (!valid) {
+      throw new Error(`${name} must be a valid Stellar ${prefix} address for Mainnet.`);
+    }
+  }
+}
+
+export const horizon = new StellarSdk.Horizon.Server(config.horizonUrl);
+export const rpc = new StellarSdk.rpc.Server(config.rpcUrl);
 
 // USDC decimals on Stellar = 7
 export const USDC_DECIMALS = 7;

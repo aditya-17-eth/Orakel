@@ -4,8 +4,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Trophy } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
-import { buildClaimTx, submitSignedTx, claimablePayout } from "@/lib/contract";
-import { config } from "@/lib/stellar";
+import {
+  buildClaimTx,
+  claimablePayout,
+  isRestoreFootprintRequired,
+  submitSignedTx,
+} from "@/lib/contract";
+import { config, NETWORK_LABEL } from "@/lib/stellar";
 import { ParsedMarket, ParsedPosition, Outcome } from "@/lib/types";
 import { usd } from "@/lib/format";
 
@@ -26,7 +31,9 @@ export function ClaimPanel({
 }) {
   const { connected, connecting, connect, signTransaction, getWalletNetwork, address } =
     useWallet();
-  const [phase, setPhase] = useState<"idle" | "signing" | "submitting">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "restoring" | "signing" | "submitting"
+  >("idle");
 
   const claimable = claimablePayout(market, position);
   if (claimable <= 0) return null; // unresolved, already claimed, or losing side
@@ -39,10 +46,23 @@ export function ClaimPanel({
     try {
       const net = await getWalletNetwork();
       if (net !== config.networkPassphrase) {
-        toast.error("Switch your wallet to Stellar Testnet, then claim again.");
+        toast.error(`Switch your wallet to Stellar ${NETWORK_LABEL}, then claim again.`);
         return;
       }
-      const xdr = await buildClaimTx(address, market.id);
+      let xdr: string;
+      try {
+        xdr = await buildClaimTx(address, market.id);
+      } catch (error) {
+        if (!isRestoreFootprintRequired(error)) throw error;
+        setPhase("restoring");
+        toast.loading("Restoring your position…", { id: "claim-restore" });
+        const signedRestore = await signTransaction(error.restoreXdr);
+        await submitSignedTx(signedRestore);
+        toast.success("Position restored. Preparing claim…", {
+          id: "claim-restore",
+        });
+        xdr = await buildClaimTx(address, market.id);
+      }
 
       setPhase("signing");
       let signedXdr: string;
@@ -80,6 +100,12 @@ export function ClaimPanel({
         shares redeem for{" "}
         <span className="font-mono font-semibold text-foreground">{usd(claimable)}</span>.
       </p>
+      {position.archived && (
+        <p className="mb-4 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-xs text-warning">
+          This position is archived. Claiming will first ask your wallet to sign
+          a Soroban restore transaction.
+        </p>
+      )}
       {!connected ? (
         <button
           onClick={() => void connect().catch(() => {})}
@@ -97,6 +123,8 @@ export function ClaimPanel({
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {phase === "signing"
             ? "Awaiting signature…"
+            : phase === "restoring"
+              ? "Restoring your position…"
             : phase === "submitting"
               ? "Claiming…"
               : `Claim ${usd(claimable)}`}

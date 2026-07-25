@@ -1,8 +1,8 @@
 # Orakel hardening status
 
-This file records the release-hardening work applied to the current Testnet
-codebase. It is not a third-party security audit and does not authorize use
-with real funds.
+This file records the release-hardening work applied to the current codebase.
+It is not a third-party security audit and does not authorize use with real
+funds.
 
 ## Completed in this hardening pass
 
@@ -35,14 +35,40 @@ with real funds.
   under Docker Compose.
 - `scripts/verify.sh` runs bot tests, contract tests, lint, and the production
   frontend build.
+- The production dependency gate has no known critical or high-severity
+  findings. Next.js and its lint configuration are pinned to 16.2.11. The
+  wallet UI registers only Freighter, xBull, and Albedo.
+- Prediction-market initialization requires admin authorization. The
+  `prediction-deployer` contract performs deployment and initialization in one
+  transaction using an admin-bound salt.
+- Position and LP reads refresh Soroban TTL. A signed maintenance entrypoint
+  extends user state, and claim/leverage clients automatically construct and
+  submit `RestoreFootprint` transactions when archived state is encountered.
+- Arbiter replacement uses a 48-hour schedule/execute timelock. The Mainnet
+  preflight verifies that the configured arbiter account has at least three
+  positive-weight signers and that no single signer can meet its medium
+  threshold.
+- Market creation enforces bounded questions, an allowlisted category, valid
+  bare/IPFS CID references, duplicate-question prevention, and a creator bond
+  at least equal to initial liquidity.
+- Mainnet builds fail closed unless an HTTPS RPC URL and explicit prediction,
+  leverage, USDC SAC, and admin addresses are provided.
+- `scripts/mainnet-preflight.sh` validates configuration, dependency severity,
+  the arbiter account, and the complete repository verification suite.
 
-## Explicitly deferred to parallel work
+## Residual release requirements
 
-- Dependency-tree upgrades and wallet-kit transitive vulnerability remediation.
-- Atomic/authenticated contract initialization.
-- Soroban position/LP TTL extension and restore-footprint recovery.
-- Arbiter governance/timelock redesign.
-- Stronger on-chain market validation and duplicate prevention.
-
-Do not merge parallel implementations blindly. Rebase, resolve each overlapping
-file deliberately, and rerun `scripts/verify.sh`.
+- Obtain an independent Soroban/security review before handling real value.
+- Deploy each contract only through its atomic deployer and verify the deployed
+  WASM hash and initialization values before exposing the address.
+- Independently verify the Mainnet USDC SAC address with its issuer and Stellar
+  network records.
+- Configure the arbiter account as a real multisig before initialization; the
+  contract cannot create or custody its off-chain signer keys.
+- Keep signer keys in hardware-backed or institutional custody, use separate
+  admin and arbiter accounts, and rehearse recovery procedures.
+- The current wallet-kit release retains low-severity advisories in legacy,
+  transitive wallet adapters even though Orakel does not register those
+  adapters. Re-audit when upstream publishes a release that removes them.
+- Rebase and resolve parallel implementations deliberately, then rerun
+  `scripts/mainnet-preflight.sh` with production configuration.

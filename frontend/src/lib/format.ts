@@ -1,4 +1,5 @@
 // Display formatting helpers. Numbers are shown in JetBrains Mono in the UI.
+import { NETWORK } from "@/lib/stellar";
 
 export function cents(prob: number): string {
   return `${Math.round(prob * 100)}¢`;
@@ -68,6 +69,6 @@ export function truncateAddr(addr: string, lead = 4, tail = 4): string {
 }
 
 export const STELLAR_EXPERT_TX = (hash: string) =>
-  `https://stellar.expert/explorer/testnet/tx/${hash}`;
+  `https://stellar.expert/explorer/${NETWORK}/tx/${hash}`;
 export const STELLAR_EXPERT_ACCOUNT = (addr: string) =>
-  `https://stellar.expert/explorer/testnet/account/${addr}`;
+  `https://stellar.expert/explorer/${NETWORK}/account/${addr}`;

@@ -7,7 +7,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { fetchLeaderboard, fetchProfiles } from "@/lib/api";
 import type { LeaderboardResponse, LeaderboardRow } from "@/app/api/leaderboard/route";
 import type { Profile } from "@/lib/profile";
-import { stroopToUSDC } from "@/lib/stellar";
+import { NETWORK_LABEL, stroopToUSDC } from "@/lib/stellar";
 import { compactUsd, usd, truncateAddr, STELLAR_EXPERT_ACCOUNT } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/Avatar";
@@ -57,7 +57,7 @@ export default function LeaderboardPage() {
         </h1>
         <p className="mt-4 text-base leading-relaxed text-secondary-fg">
           Ranked by total volume traded on Orakel, straight off the indexer.
-          Testnet, settled in USDC.
+          {NETWORK_LABEL}, settled in USDC.
         </p>
       </header>
 

@@ -88,26 +88,30 @@ export async function getUserPosition(
   address: string
 ): Promise<ParsedPosition | null> {
   try {
-    const ledgerKey = StellarSdk.xdr.LedgerKey.contractData(
-      new StellarSdk.xdr.LedgerKeyContractData({
-        contract: new StellarSdk.Address(CONTRACT_ID).toScAddress(),
-        key: StellarSdk.xdr.ScVal.scvVec([
-          StellarSdk.xdr.ScVal.scvSymbol("Position"),
+    const contract = new StellarSdk.Contract(CONTRACT_ID);
+    const tx = new StellarSdk.TransactionBuilder(
+      new StellarSdk.Account(READ_SOURCE, "0"),
+      { fee: StellarSdk.BASE_FEE, networkPassphrase: config.networkPassphrase }
+    )
+      .addOperation(
+        contract.call(
+          "get_user_position",
           StellarSdk.nativeToScVal(marketId, { type: "u64" }),
-          new StellarSdk.Address(address).toScVal(),
-        ]),
-        durability: StellarSdk.xdr.ContractDataDurability.persistent(),
-      })
-    );
-
-    const entries = await rpc.getLedgerEntries(ledgerKey);
-    if (!entries.entries.length) return null;
-
-    const raw = StellarSdk.scValToNative(entries.entries[0].val.contractData().val()) as Position;
+          new StellarSdk.Address(address).toScVal()
+        )
+      )
+      .setTimeout(30)
+      .build();
+    const sim = await rpc.simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result?.retval) {
+      return null;
+    }
+    const raw = StellarSdk.scValToNative(sim.result.retval) as Position;
     return {
       yes: stroopToUSDC(raw.yes),
       no: stroopToUSDC(raw.no),
       spent: stroopToUSDC(raw.spent),
+      archived: StellarSdk.rpc.Api.isSimulationRestore(sim),
     };
   } catch {
     return null;
@@ -119,22 +123,25 @@ export async function getUserLpShares(
   address: string
 ): Promise<number> {
   try {
-    const ledgerKey = StellarSdk.xdr.LedgerKey.contractData(
-      new StellarSdk.xdr.LedgerKeyContractData({
-        contract: new StellarSdk.Address(CONTRACT_ID).toScAddress(),
-        key: StellarSdk.xdr.ScVal.scvVec([
-          StellarSdk.xdr.ScVal.scvSymbol("LpShares"),
+    const contract = new StellarSdk.Contract(CONTRACT_ID);
+    const tx = new StellarSdk.TransactionBuilder(
+      new StellarSdk.Account(READ_SOURCE, "0"),
+      { fee: StellarSdk.BASE_FEE, networkPassphrase: config.networkPassphrase }
+    )
+      .addOperation(
+        contract.call(
+          "get_user_lp",
           StellarSdk.nativeToScVal(marketId, { type: "u64" }),
-          new StellarSdk.Address(address).toScVal(),
-        ]),
-        durability: StellarSdk.xdr.ContractDataDurability.persistent(),
-      })
-    );
-
-    const entries = await rpc.getLedgerEntries(ledgerKey);
-    if (!entries.entries.length) return 0;
-
-    const raw = StellarSdk.scValToNative(entries.entries[0].val.contractData().val()) as bigint;
+          new StellarSdk.Address(address).toScVal()
+        )
+      )
+      .setTimeout(30)
+      .build();
+    const sim = await rpc.simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result?.retval) {
+      return 0;
+    }
+    const raw = StellarSdk.scValToNative(sim.result.retval) as bigint;
     return Number(raw);
   } catch {
     return 0;
@@ -150,6 +157,46 @@ export async function getUserLpShares(
 //   claim_lp(env, market_id: u64, user: Address)
 //   add_liquidity(env, market_id: u64, from: Address, amount: i128)
 //   remove_liquidity(env, market_id: u64, from: Address, lp_amount: i128)
+
+export class RestoreFootprintRequiredError extends Error {
+  readonly restoreXdr: string;
+
+  constructor(restoreXdr: string) {
+    super("Archived Soroban storage must be restored before this claim.");
+    this.name = "RestoreFootprintRequiredError";
+    this.restoreXdr = restoreXdr;
+  }
+}
+
+export function isRestoreFootprintRequired(
+  error: unknown
+): error is RestoreFootprintRequiredError {
+  return error instanceof RestoreFootprintRequiredError;
+}
+
+export async function buildRestoreFootprintTx(
+  sourceAddress: string,
+  transactionData: StellarSdk.SorobanDataBuilder,
+  minResourceFee: string
+): Promise<string> {
+  // Fetch a fresh sequence: the invocation transaction built before simulation
+  // must not consume the sequence used by this separate restore transaction.
+  const account = await rpc.getAccount(sourceAddress);
+  const restoreTx = new StellarSdk.TransactionBuilder(account, {
+    fee: minResourceFee,
+    networkPassphrase: config.networkPassphrase,
+  })
+    .setSorobanData(transactionData.build())
+    .addOperation(StellarSdk.Operation.restoreFootprint({}))
+    .setTimeout(180)
+    .build();
+
+  const restoreSim = await rpc.simulateTransaction(restoreTx);
+  if (StellarSdk.rpc.Api.isSimulationError(restoreSim)) {
+    throw new Error(`Restore simulation failed: ${restoreSim.error}`);
+  }
+  return StellarSdk.rpc.assembleTransaction(restoreTx, restoreSim).build().toXDR();
+}
 
 export async function buildBuyTx(
   sourceAddress: string,
@@ -179,6 +226,15 @@ export async function buildBuyTx(
     .build();
 
   const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(sim)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        sim.restorePreamble.transactionData,
+        sim.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation failed: ${sim.error}`);
   }
@@ -217,6 +273,15 @@ export async function quoteBuy(
     .build();
 
   const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(sim)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        sim.restorePreamble.transactionData,
+        sim.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation failed: ${sim.error}`);
   }
@@ -254,6 +319,15 @@ export async function buildSellTx(
     .build();
 
   const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(sim)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        sim.restorePreamble.transactionData,
+        sim.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation failed: ${sim.error}`);
   }
@@ -283,6 +357,15 @@ export async function buildClaimTx(
     .build();
 
   const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(sim)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        sim.restorePreamble.transactionData,
+        sim.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation failed: ${sim.error}`);
   }
@@ -312,6 +395,15 @@ export async function buildClaimLpTx(
     .build();
 
   const sim = await rpc.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationRestore(sim)) {
+    throw new RestoreFootprintRequiredError(
+      await buildRestoreFootprintTx(
+        sourceAddress,
+        sim.restorePreamble.transactionData,
+        sim.restorePreamble.minResourceFee
+      )
+    );
+  }
   if (StellarSdk.rpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation failed: ${sim.error}`);
   }

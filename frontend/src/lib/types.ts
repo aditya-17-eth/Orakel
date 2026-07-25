@@ -75,4 +75,6 @@ export interface ParsedPosition {
   yes: number;
   no: number;
   spent: number;
+  /** RPC simulation found this position in archived Soroban storage. */
+  archived?: boolean;
 }
