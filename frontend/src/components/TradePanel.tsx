@@ -37,7 +37,7 @@ const ERROR_COPY: Record<TradeError["kind"], { title: string }> = {
 function errorMessage(e: TradeError): string {
   switch (e.kind) {
     case "wrong-network":
-      return "Your wallet isn’t on Stellar Testnet. Switch networks in your wallet and try again.";
+      return "Your wallet is on the wrong network. Switch networks in your wallet and try again.";
     case "wallet-locked":
       return "Your wallet is locked. Unlock it, then submit the order again.";
     case "insufficient-balance":

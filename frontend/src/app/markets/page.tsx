@@ -79,7 +79,7 @@ export default function MarketsPage() {
             </span>
             <span>
               <strong className="block text-xl font-semibold text-yes">
-                Testnet
+                Stellar
               </strong>
               Network
             </span>

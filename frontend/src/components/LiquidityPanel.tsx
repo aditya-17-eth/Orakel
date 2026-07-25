@@ -67,7 +67,7 @@ export function LiquidityPanel({
   async function ensureNetwork(): Promise<boolean> {
     const net = await getWalletNetwork();
     if (net !== config.networkPassphrase) {
-      setError("Switch your wallet to Stellar Testnet and try again.");
+      setError("Switch your wallet to the correct network and try again.");
       return false;
     }
     return true;

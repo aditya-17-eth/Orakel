@@ -64,7 +64,7 @@ export default function ProfilePage() {
     try {
       const net = await getWalletNetwork();
       if (net !== config.networkPassphrase) {
-        setError("Switch your wallet to Stellar Testnet, then save again.");
+        setError("Switch your wallet to the correct network, then save again.");
         return;
       }
       const issuedAt = Date.now();

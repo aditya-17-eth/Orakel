@@ -41,7 +41,7 @@ export default function LandingPage() {
             <FadeIn>
               <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/8 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-primary sm:text-xs">
                 <span className="h-1.5 w-1.5 rounded-full bg-yes shadow-[0_0_12px_rgba(53,217,138,0.8)]" />
-                Stellar testnet · Live markets
+                Stellar · Live markets
               </div>
             </FadeIn>
             <FadeIn delay={0.06}>

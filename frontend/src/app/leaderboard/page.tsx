@@ -57,7 +57,7 @@ export default function LeaderboardPage() {
         </h1>
         <p className="mt-4 text-base leading-relaxed text-secondary-fg">
           Ranked by total volume traded on Orakel, straight off the indexer.
-          Testnet, settled in USDC.
+          Settled in USDC.
         </p>
       </header>
 

@@ -3,7 +3,7 @@ import * as StellarSdk from "@stellar/stellar-sdk";
 export const NETWORK = process.env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
 
 // Human-readable label for the active network (footer indicator, etc.).
-export const NETWORK_LABEL = NETWORK === "mainnet" ? "Mainnet" : "Testnet";
+export const NETWORK_LABEL = NETWORK === "mainnet" ? "Mainnet" : "Stellar";
 
 export const config = {
   testnet: {

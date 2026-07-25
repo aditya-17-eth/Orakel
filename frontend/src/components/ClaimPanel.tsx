@@ -39,7 +39,7 @@ export function ClaimPanel({
     try {
       const net = await getWalletNetwork();
       if (net !== config.networkPassphrase) {
-        toast.error("Switch your wallet to Stellar Testnet, then claim again.");
+        toast.error("Switch your wallet to the correct network, then claim again.");
         return;
       }
       const xdr = await buildClaimTx(address, market.id);
