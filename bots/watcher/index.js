@@ -16,6 +16,7 @@
 import {
   simulate, invoke, InvokeError, sendTelegram, loadKeypair,
   getDecimals, getSupportedAssets, priceAt, roundToBoundary, parseMarket, Outcome,
+  oracleForCategory, configuredOracles,
 } from '../shared/index.js';
 import { u64, addr } from '../shared/scval.js';
 import { CONTRACT_ID, WATCHER_DIVERGENCE_BPS } from '../shared/config.js';
@@ -32,7 +33,8 @@ const OUTCOME_NAME = { [Outcome.YES]: 'YES', [Outcome.NO]: 'NO', [Outcome.VOID]:
 const CMP_TEXT = { gte: '>=', gt: '>', lte: '<=', lt: '<' };
 
 let watcher;
-let supportedAssets = new Set();
+// Supported `Other(...)` asset symbols, keyed by Reflector oracle contract.
+let supportedByOracle = new Map();
 let lastHeartbeat = 0;
 
 // Per-market alert dedup (alert once per distinct reason; heartbeat proves liveness).
@@ -60,11 +62,18 @@ async function processMarket(id, m) {
   if (nowSeconds() >= windowClose) return false;   // window closed — can't dispute
   if (disputed.has(id)) return true;               // never dispute twice
 
+  const oracle = oracleForCategory(m.category);
+  if (!oracle) {
+    await alertOnce(id, `no-oracle:${m.category}`, `⚠️ watcher: cannot re-derive market ${id} — no oracle configured for category ${m.category}`);
+    return true;
+  }
+
   const parsed = parseMarket(m);
   if (!parsed.confident) {
     await alertOnce(id, 'unparseable', `⚠️ watcher: cannot re-derive market ${id} — ${parsed.reason}`);
     return true;
   }
+  const supportedAssets = supportedByOracle.get(oracle) ?? new Set();
   if (!supportedAssets.has(parsed.asset)) {
     await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ watcher: cannot re-derive market ${id} — asset ${parsed.asset} not tracked by Reflector`);
     return true;
@@ -76,7 +85,7 @@ async function processMarket(id, m) {
   // Reflector read (memoized; drives the dispute decision).
   let priceData = cache.reflector;
   if (!priceData) {
-    priceData = await priceAt(parsed.asset, resolveTs);
+    priceData = await priceAt(parsed.asset, resolveTs, oracle);
     if (priceData) { cache.reflector = priceData; memo.set(id, cache); }
   }
   if (!priceData) {
@@ -165,12 +174,19 @@ async function loop() {
 
 async function main() {
   watcher = loadKeypair('WATCHER_SECRET');
-  const decimals = await getDecimals();
-  supportedAssets = await getSupportedAssets();
+  // Load each configured oracle's tracked assets + decimals once at startup.
+  const oracles = configuredOracles();
+  supportedByOracle = new Map(
+    await Promise.all(oracles.map(async (c) => {
+      await getDecimals(c);
+      return [c, await getSupportedAssets(c)];
+    })),
+  );
+  const totalAssets = [...supportedByOracle.values()].reduce((n, s) => n + s.size, 0);
   lastHeartbeat = Date.now();
   await sendTelegram(
     `🛡️ watcher started as ${watcher.publicKey()}\n` +
-    `oracle decimals=${decimals}, ${supportedAssets.size} assets tracked, divergence alert ≥ ${(WATCHER_DIVERGENCE_BPS / 100).toFixed(2)}%`,
+    `${oracles.length} oracle(s), ${totalAssets} assets tracked, divergence alert ≥ ${(WATCHER_DIVERGENCE_BPS / 100).toFixed(2)}%`,
   );
   await loop();
 }

@@ -28,17 +28,21 @@ export function roundToBoundary(unixSeconds, resolution = REFLECTOR_RESOLUTION_S
   return Math.floor(Number(unixSeconds) / resolution) * resolution;
 }
 
-let cachedDecimals = null;
+// Decimals are cached per oracle contract for the process lifetime — the crypto
+// and FX oracles may report different scales.
+const cachedDecimals = new Map();
 
-/** Read (and cache for the process lifetime) the oracle's price decimals (14). */
-export async function getDecimals() {
-  if (cachedDecimals == null) cachedDecimals = Number(await simulate(REFLECTOR_CONTRACT, 'decimals', []));
-  return cachedDecimals;
+/** Read (and cache) `contract`'s price decimals (14 on the crypto oracle). */
+export async function getDecimals(contract = REFLECTOR_CONTRACT) {
+  if (!cachedDecimals.has(contract)) {
+    cachedDecimals.set(contract, Number(await simulate(contract, 'decimals', [])));
+  }
+  return cachedDecimals.get(contract);
 }
 
-/** The set of asset symbols the oracle currently tracks as `Other(...)`. */
-export async function getSupportedAssets() {
-  const assets = await simulate(REFLECTOR_CONTRACT, 'assets', []);
+/** The set of asset symbols `contract` currently tracks as `Other(...)`. */
+export async function getSupportedAssets(contract = REFLECTOR_CONTRACT) {
+  const assets = await simulate(contract, 'assets', []);
   const symbols = new Set();
   for (const a of assets ?? []) {
     // scValToNative decodes Asset::Other(Sym) as ['Other', 'BTC'].
@@ -48,14 +52,15 @@ export async function getSupportedAssets() {
 }
 
 /**
- * Historical price for `symbol` at `unixSeconds`, floored to the sampling grid.
+ * Historical price for `symbol` at `unixSeconds`, floored to the sampling grid,
+ * read from `contract` (defaults to the crypto oracle).
  * Returns { price: bigint, decimals, sampledTimestamp, queriedTimestamp } or
  * null when the oracle has no record for that boundary.
  */
-export async function priceAt(symbol, unixSeconds) {
+export async function priceAt(symbol, unixSeconds, contract = REFLECTOR_CONTRACT) {
   const queriedTimestamp = roundToBoundary(unixSeconds);
-  const decimals = await getDecimals();
-  const data = await simulate(REFLECTOR_CONTRACT, 'price', [otherAsset(symbol), u64(queriedTimestamp)]);
+  const decimals = await getDecimals(contract);
+  const data = await simulate(contract, 'price', [otherAsset(symbol), u64(queriedTimestamp)]);
   if (data == null) return null; // Option::None
   return {
     price: BigInt(data.price),

@@ -3,7 +3,7 @@ import { duration, dateTime, usd } from "@/lib/format";
 
 function dataSource(category: string, criteriaRef: string): string {
   const hay = `${category} ${criteriaRef}`.toLowerCase();
-  if (hay.includes("reflector") || hay.includes("crypto") || hay.includes("price"))
+  if (hay.includes("reflector") || hay.includes("crypto") || hay.includes("price") || hay.includes("forex"))
     return "Reflector oracle";
   if (hay.includes("football") || hay.includes("soccer") || hay.includes("sport"))
     return "football-data.org";

@@ -42,6 +42,19 @@ test('parses "above" as strict gt and "at or below" as lte', () => {
   assert.equal(atOrBelow.decide(usd('150'), DECIMALS), Outcome.YES);
 });
 
+test('parses forex the same <ASSET>/USD grammar, USD-counter pairs', () => {
+  const eur = parseMarket({ category: 'forex', question: 'Will EUR/USD be at or above $1.10 at 2026-08-08 16:00:00 UTC?' });
+  assert.equal(eur.confident, true);
+  assert.equal(eur.asset, 'EUR');
+  assert.equal(eur.comparator, 'gte');
+  assert.equal(eur.thresholdUsd, '1.10');
+  assert.equal(eur.decide(usd('1.10'), DECIMALS), Outcome.YES); // exactly at boundary -> YES
+  assert.equal(eur.decide(usd('1.0850'), DECIMALS), Outcome.NO);
+  const gbp = parseMarket({ category: 'forex', question: 'Will GBP/USD be at or above $1.30 at 2026-08-08 16:00:00 UTC?' });
+  assert.equal(gbp.asset, 'GBP');
+  assert.equal(gbp.decide(usd('1.27'), DECIMALS), Outcome.NO);
+});
+
 test('unconfident on wrong category, unparseable question', () => {
   assert.equal(parseMarket({ category: 'football', question: 'x' }).confident, false);
   assert.equal(parseMarket({ category: 'crypto_price', question: 'Who wins the match?' }).confident, false);

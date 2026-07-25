@@ -66,8 +66,20 @@ export function MarketCharts({
           base.push({ t: now, yes: liveYes * 100, volume: 0 });
         }
         setRows(base);
-        const min = base.length ? base[0].t : now - 3600_000;
-        const max = base.length ? Math.max(base[base.length - 1].t, resolveMs) : now;
+        // Fit the x-axis to the actual trade span (with small padding) so the
+        // probability line fills the width. Previously the domain was stretched
+        // to the resolve date, which squashed same-day trades into the left edge
+        // and made the line look empty. The resolve marker is kept only when it
+        // is close enough to the data to remain meaningful.
+        const times = base.map((r) => r.t);
+        const lo = Math.min(...times);
+        const hi = Math.max(...times);
+        const pad = Math.max((hi - lo) * 0.05, 30_000);
+        const min = lo - pad;
+        let max = hi + pad;
+        if (resolveMs > max && resolveMs - hi <= hi - lo) {
+          max = resolveMs;
+        }
         setDomain([min, max]);
       })
       .catch(() => {
@@ -160,18 +172,20 @@ export function MarketCharts({
                   content={<PriceTooltip fmtTime={fmtTime} />}
                   cursor={{ stroke: "var(--border-stronger)" }}
                 />
-                <ReferenceLine
-                  x={resolveMs}
-                  stroke="var(--muted-fg)"
-                  strokeDasharray="4 4"
-                  label={{
-                    value: "Resolves",
-                    position: "insideTopRight",
-                    fill: "var(--muted-fg)",
-                    fontSize: 10,
-                    fontFamily: "var(--font-mono)",
-                  }}
-                />
+                {resolveMs <= domain[1] && (
+                  <ReferenceLine
+                    x={resolveMs}
+                    stroke="var(--muted-fg)"
+                    strokeDasharray="4 4"
+                    label={{
+                      value: "Resolves",
+                      position: "insideTopRight",
+                      fill: "var(--muted-fg)",
+                      fontSize: 10,
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  />
+                )}
                 <Area
                   type="monotone"
                   dataKey="yes"

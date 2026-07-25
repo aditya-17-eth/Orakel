@@ -15,6 +15,7 @@ import { simulate, invoke, InvokeError, sendTelegram, loadKeypair, formatCriteri
 import { u64, u32, addr } from '../shared/scval.js';
 import { CONTRACT_ID, LIE_MODE } from '../shared/config.js';
 import { getDecimals, getSupportedAssets, priceAt, roundToBoundary } from '../shared/reflector.js';
+import { oracleForCategory, configuredOracles } from '../shared/oracle.js';
 import { parseMarket, invertOutcome, Outcome } from '../shared/parse.js';
 import { pinEvidence } from './pinata.js';
 
@@ -26,7 +27,9 @@ const OUTCOME_NAME = { [Outcome.YES]: 'YES', [Outcome.NO]: 'NO', [Outcome.VOID]:
 const CMP_TEXT = { gte: '>=', gt: '>', lte: '<=', lt: '<' };
 
 let keeper;
-let supportedAssets = new Set();
+// Supported `Other(...)` asset symbols, keyed by Reflector oracle contract — the
+// crypto and FX oracles each track their own set.
+let supportedByOracle = new Map();
 let lastHeartbeat = 0;
 
 // Per-market alert dedup: the last reason we alerted about for each market.
@@ -61,7 +64,8 @@ function rawToUsd(raw, decimals) {
 async function processMarket(id) {
   const m = await simulate(CONTRACT_ID, 'get_market', [u64(id)]);
   if (m.state !== MARKET_STATE_OPEN) return false;        // not Open -> never propose twice
-  if (m.category !== 'crypto_price') return false;
+  const oracle = oracleForCategory(m.category);
+  if (!oracle) return false;                               // category has no configured oracle
   if (nowSeconds() < Number(m.resolve_time)) return false; // too early
   // This market is watched + eligible; from here every path notifies Telegram.
 
@@ -70,13 +74,14 @@ async function processMarket(id) {
     await alertOnce(id, 'unparseable', `⚠️ keeper: skipping market ${id} — ${parsed.reason}`);
     return true;
   }
+  const supportedAssets = supportedByOracle.get(oracle) ?? new Set();
   if (!supportedAssets.has(parsed.asset)) {
     await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ keeper: skipping market ${id} — asset ${parsed.asset} not tracked by Reflector`);
     return true;
   }
 
   const resolveTs = Number(m.resolve_time);
-  const priceData = await priceAt(parsed.asset, resolveTs);
+  const priceData = await priceAt(parsed.asset, resolveTs, oracle);
   if (!priceData) {
     await alertOnce(id, 'noprice', `⚠️ keeper: skipping market ${id} — no Reflector price for ${parsed.asset} at ${roundToBoundary(resolveTs)}`);
     return true;
@@ -94,6 +99,7 @@ async function processMarket(id) {
     comparator: parsed.comparator,
     threshold_usd: parsed.thresholdUsd,
     resolve_time: resolveTs,
+    reflector_contract: oracle,
     queried_timestamp: priceData.queriedTimestamp,
     sampled_timestamp: priceData.sampledTimestamp,
     reflector_price_raw: priceData.price.toString(),
@@ -130,7 +136,7 @@ async function runPass() {
 
   if (Date.now() - lastHeartbeat >= HEARTBEAT_MS) {
     lastHeartbeat = Date.now();
-    await sendTelegram(`💓 keeper alive, ${watched} crypto_price market(s) watched`);
+    await sendTelegram(`💓 keeper alive, ${watched} market(s) watched`);
   }
 }
 
@@ -147,12 +153,19 @@ async function loop() {
 
 async function main() {
   keeper = loadKeypair('KEEPER_SECRET');
-  const decimals = await getDecimals();
-  supportedAssets = await getSupportedAssets();
+  // Load each configured oracle's tracked assets + decimals once at startup.
+  const oracles = configuredOracles();
+  supportedByOracle = new Map(
+    await Promise.all(oracles.map(async (c) => {
+      await getDecimals(c);
+      return [c, await getSupportedAssets(c)];
+    })),
+  );
+  const totalAssets = [...supportedByOracle.values()].reduce((n, s) => n + s.size, 0);
   lastHeartbeat = Date.now();
   await sendTelegram(
     `🚀 keeper started as ${keeper.publicKey()}\n` +
-    `oracle decimals=${decimals}, ${supportedAssets.size} assets tracked, LIE_MODE=${LIE_MODE}`,
+    `${oracles.length} oracle(s), ${totalAssets} assets tracked, LIE_MODE=${LIE_MODE}`,
   );
   await loop();
 }

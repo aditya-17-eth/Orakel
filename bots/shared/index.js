@@ -2,6 +2,7 @@ export { config, loadKeypair, validateIndexerConfig } from './config.js';
 export { simulate, SimulateError } from './simulate.js';
 export { buildInvokeTx, invoke, InvokeError, InvokeStage, parseContractErrorCode } from './invoke.js';
 export { getDecimals, getSupportedAssets, priceAt, roundToBoundary, otherAsset, REFLECTOR_RESOLUTION_SECONDS } from './reflector.js';
+export { ORACLE_BY_CATEGORY, oracleForCategory, configuredOracles } from './oracle.js';
 export { parseMarket, invertOutcome, usdToRaw, Outcome } from './parse.js';
 export { pollEvents, decodeEvent, createFileCheckpoint } from './events.js';
 export { runIndexer } from './indexer.js';
