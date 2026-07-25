@@ -16,7 +16,13 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type StepKey = "open" | "proposed" | "disputed" | "resolved";
+type StepKey =
+  | "open"
+  | "locked"
+  | "proposed"
+  | "disputed"
+  | "resolved"
+  | "claims";
 
 interface Step {
   key: StepKey;
@@ -66,10 +72,25 @@ export function ResolutionTimeline({ market }: { market: ParsedMarket }) {
       <div className="mb-5 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
         Resolution timeline
       </div>
+      {market.criteriaRef && (
+        <a
+          href={
+            /^https?:\/\//i.test(market.criteriaRef)
+              ? market.criteriaRef
+              : `https://gateway.pinata.cloud/ipfs/${market.criteriaRef.replace(/^ipfs:\/\//, "")}`
+          }
+          target="_blank"
+          rel="noreferrer"
+          className="mb-5 inline-flex items-center gap-1.5 text-xs text-primary hover:text-primary-hover"
+        >
+          Review the public resolution criteria
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+      )}
 
       {loading ? (
         <div className="flex flex-col gap-3">
-          {[0, 1, 2, 3].map((i) => (
+          {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
@@ -232,6 +253,12 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
   const final = first("final");
   const arb = first("arb_res");
   const resolved = arb ?? final;
+  const now = Date.now();
+  const proposalTime = market.proposalTime.getTime();
+  const hasProposalTime = Number.isFinite(proposalTime) && proposalTime > 0;
+  const disputeDeadline = hasProposalTime
+    ? proposalTime + market.disputeWindow * 1000
+    : null;
 
   const disputed = !!dispute || market.state === MarketState.Disputed;
   const overturned =
@@ -262,6 +289,15 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
     note: "Market opened for trading.",
   };
 
+  const lockedStep: Step = {
+    key: "locked",
+    label: "Trading closed",
+    reached:
+      now >= market.lockTime.getTime() || market.state !== MarketState.Open,
+    ts: market.lockTime.getTime(),
+    note: "New trades stop; resolution evidence can now be assessed.",
+  };
+
   const proposedStep: Step = {
     key: "proposed",
     label: "Proposed",
@@ -273,24 +309,28 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
     actorLabel: "Proposer",
     actor: propose?.actor ?? (market.proposer || undefined),
     bond: market.bond || undefined,
-    ts: propose?.ts ?? null,
+    ts: propose?.ts ?? (hasProposalTime ? proposalTime : null),
     txHash: propose?.txHash,
     outcome: outcomeName(propose?.outcome ?? market.proposedOutcome),
+    note: "A bonded proposer submitted an outcome for public challenge.",
   };
 
   const disputedStep: Step = {
     key: "disputed",
-    label: disputed ? "Disputed" : "Dispute window",
-    reached: disputed,
+    label: disputed ? "Outcome disputed" : "Dispute deadline",
+    reached:
+      disputed ||
+      market.state === MarketState.Resolved ||
+      (disputeDeadline != null && now >= disputeDeadline),
     dominant: true,
     actorLabel: "Disputer",
     actor: dispute?.actor ?? (market.disputer || undefined),
     bond: disputed ? market.bond || undefined : undefined,
-    ts: dispute?.ts ?? null,
+    ts: dispute?.ts ?? disputeDeadline,
     txHash: dispute?.txHash,
     note: disputed
       ? disputeNote
-      : "No dispute — proposal stood through the challenge window.",
+      : "The bonded proposal remains challengeable until this deadline.",
   };
 
   const resolvedStep: Step = {
@@ -303,5 +343,16 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
     note: resolvedNote,
   };
 
-  return [open, proposedStep, disputedStep, resolvedStep];
+  const claimsStep: Step = {
+    key: "claims",
+    label: "Claims available",
+    reached: market.state === MarketState.Resolved || !!resolved,
+    ts: resolved?.ts ?? null,
+    note:
+      market.outcome === Outcome.Void
+        ? "Both sides may claim the contract-defined void payout."
+        : "Winning shares and eligible LP balances can now be claimed.",
+  };
+
+  return [open, lockedStep, proposedStep, disputedStep, resolvedStep, claimsStep];
 }

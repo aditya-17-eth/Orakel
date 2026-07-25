@@ -5,12 +5,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpenText,
+  BellRing,
   ChartNoAxesCombined,
+  FlaskConical,
   Gauge,
   Menu,
   Trophy,
   UserRound,
   WalletCards,
+  Activity,
 } from "lucide-react";
 import { WalletConnect } from "./WalletConnect";
 import { useWallet } from "./WalletProvider";
@@ -30,6 +33,7 @@ import {
 const navLinks = [
   { href: "/markets", label: "Markets" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/watchlist", label: "Watchlist" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/leverage", label: "Leverage" },
   { href: "/whitepaper", label: "Whitepaper" },
@@ -53,9 +57,15 @@ export function Navbar() {
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
-  const moreActive = ["/leaderboard", "/whitepaper", "/profile", "/admin"].some(
-    (href) => pathname.startsWith(href)
-  );
+  const moreActive = [
+    "/leaderboard",
+    "/watchlist",
+    "/onboarding",
+    "/status",
+    "/whitepaper",
+    "/profile",
+    "/admin",
+  ].some((href) => pathname.startsWith(href));
 
   return (
     <>
@@ -140,6 +150,13 @@ export function Navbar() {
               </DialogHeader>
               <div className="grid grid-cols-2 gap-2 p-4">
                 <MobileMenuLink
+                  href="/watchlist"
+                  label="Watchlist"
+                  icon={BellRing}
+                  active={isActive("/watchlist")}
+                  onNavigate={() => setMoreOpen(false)}
+                />
+                <MobileMenuLink
                   href="/leaderboard"
                   label="Leaderboard"
                   icon={Trophy}
@@ -151,6 +168,20 @@ export function Navbar() {
                   label="Whitepaper"
                   icon={BookOpenText}
                   active={isActive("/whitepaper")}
+                  onNavigate={() => setMoreOpen(false)}
+                />
+                <MobileMenuLink
+                  href="/onboarding"
+                  label="Testnet setup"
+                  icon={FlaskConical}
+                  active={isActive("/onboarding")}
+                  onNavigate={() => setMoreOpen(false)}
+                />
+                <MobileMenuLink
+                  href="/status"
+                  label="Status"
+                  icon={Activity}
+                  active={isActive("/status")}
                   onNavigate={() => setMoreOpen(false)}
                 />
                 {connected && (
