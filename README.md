@@ -16,20 +16,15 @@
 
 ## 🎬 Demo
 
-> [!NOTE]
-> **Placeholders below — replace before publishing.**
 
-- **▶️ Demo video:** <!-- TODO --> `https://…` _(add link — Loom / YouTube)_
-- **🌐 Live demo:** <!-- TODO --> `https://…` _(deployed testnet app)_
+- **▶️ Demo video:** <!-- TODO --> `https://…`
+- **🌐 Live demo:** <!-- TODO --> `https://orakel-one.vercel.app/`
 
 <!-- Optionally embed a clickable thumbnail once the video is up:
 [![Watch the demo](docs/assets/demo-thumbnail.png)](https://TODO-demo-video)
 -->
 
 ### Screenshots
-
-> [!NOTE]
-> Drop images in `docs/assets/` and update the paths.
 
 | Markets | Market detail | Portfolio |
 | :---: | :---: | :---: |
@@ -201,23 +196,12 @@ Copy [`.env.example`](.env.example) and set at least:
 
 ## 🐦 On X / Twitter
 
-> [!NOTE]
-> Placeholder — paste your launch thread / embed once posted.
 
 <!-- TODO: replace with your post -->
 > _"…"_ — [@adity0ux](https://x.com/adity0ux) · `TODO: link to post`
 
 ## 💬 User feedback
 
-> [!NOTE]
-> Placeholder — drop real quotes from testers / judges here.
-
-<!-- TODO: replace with real feedback -->
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
-
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
-
-> _"⟨quote⟩"_ — ⟨name / handle⟩, ⟨role⟩
 
 ---
 
