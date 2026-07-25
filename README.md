@@ -17,8 +17,10 @@
 ## 🎬 Demo
 
 
-- **▶️ Demo video:** <!-- TODO --> `https://…`
-- **🌐 Live demo:** <!-- TODO --> `https://orakel-one.vercel.app/`
+- **▶️ Demo video:** https://drive.google.com/file/d/1_dNSuaSFdRzRp9vqipunaRKh39AmaYEP/view?usp=sharing
+
+
+- **🌐 Live demo:** https://orakel-one.vercel.app/
 
 <!-- Optionally embed a clickable thumbnail once the video is up:
 [![Watch the demo](docs/assets/demo-thumbnail.png)](https://TODO-demo-video)
