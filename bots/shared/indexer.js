@@ -2,6 +2,11 @@ import { CONTRACT_ID, config, validateIndexerConfig } from './config.js';
 import { createFileCheckpoint, pollEvents } from './events.js';
 import { ensureSchema, insertEvents } from './db.js';
 
+// The high 32 bits of an event cursor's toid encode the ledger sequence.
+function cursorLedger(cursor) {
+  try { return Number(BigInt(String(cursor).split('-')[0]) >> 32n); } catch { return 0; }
+}
+
 export async function runIndexer({ once = false } = {}) {
   validateIndexerConfig();
   await ensureSchema();
@@ -30,20 +35,27 @@ export async function runIndexer({ once = false } = {}) {
       console.info(`[indexer] Indexed ${result.events.length} event(s).`);
     }
     const nextCursor = result.events.at(-1)?.pagingToken ?? result.cursor;
+    const latest = Number(result.latestLedger);
 
-    if (result.events.length && nextCursor && nextCursor !== cursor) {
+    // Advance the cursor even across empty windows. The Soroban RPC scans a
+    // bounded ledger window per call and returns an advancing cursor with zero
+    // events in the gaps between activity — stopping on the first empty window
+    // (the old behavior) stranded every event past the first gap. Keep paging
+    // until the cursor reaches the chain tip.
+    if (nextCursor && nextCursor !== cursor && cursorLedger(nextCursor) < latest) {
       cursor = nextCursor;
       checkpoint.set(cursor);
       continue;
     }
 
+    // Caught up to the tip — persist the tip cursor so the next run resumes here.
+    if (nextCursor && nextCursor !== cursor) {
+      cursor = nextCursor;
+      checkpoint.set(cursor);
+    }
+
     if (once) return { cursor, latestLedger: result.latestLedger, eventsIndexed };
 
-    // With no matching events there is no cursor to persist. Move the next
-    // request close to the chain tip rather than repeatedly scanning history.
-    if (!cursor && Number.isFinite(Number(result.latestLedger))) {
-      startLedger = Number(result.latestLedger);
-    }
     await new Promise((resolve) => setTimeout(resolve, Number(config.INDEXER_POLL_MS ?? 5000)));
   }
 }

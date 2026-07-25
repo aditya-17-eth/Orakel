@@ -140,7 +140,7 @@ export default function MarketDetailPage() {
           {market.state === MarketState.Resolved && position && (
             <ClaimPanel market={market} position={position} onClaimed={refresh} />
           )}
-          <TradePanel market={market} onTraded={refresh} />
+          <TradePanel market={market} position={position} onTraded={refresh} />
           {position && (position.yes > 0 || position.no > 0) && (
             <PositionCard position={position} />
           )}

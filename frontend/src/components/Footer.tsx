@@ -60,12 +60,7 @@ export function Footer() {
             </div>
             <ColLink href="/whitepaper">Whitepaper</ColLink>
             <ColLink href={CONTRACT_EXPLORER}>Contract ↗</ColLink>
-            <ColLink href={`${REPO}/blob/master/docs/ORAKEL_ARCHITECTURE.md`}>
-              Architecture ↗
-            </ColLink>
-            <ColLink href={`${REPO}/blob/master/BACKEND_HANDOFF.md`}>
-              Backend handoff ↗
-            </ColLink>
+            <ColLink href={`${REPO}/blob/master/README.md`}>Readme ↗</ColLink>
             <span className="text-sm text-dim">Built on Stellar / Soroban</span>
           </div>
 
@@ -75,7 +70,7 @@ export function Footer() {
               Community
             </div>
             <a
-              href="https://github.com/aditya-17-eth"
+              href="https://github.com/aditya-17-eth/Orakel.git"
               target="_blank"
               rel="noreferrer"
               aria-label="Orakel on GitHub"
@@ -84,13 +79,13 @@ export function Footer() {
               <GithubIcon className="h-4 w-4" /> GitHub
             </a>
             <a
-              href="https://x.com/adity0ux"
+              href="https://x.com/OrakelLabs"
               target="_blank"
               rel="noreferrer"
               aria-label="Orakel on X"
               className="flex items-center gap-2 text-sm text-muted-fg transition-colors hover:text-secondary-fg"
             >
-              <XIcon className="h-3.5 w-3.5" /> @adity0ux
+              <XIcon className="h-3.5 w-3.5" /> @OrakelLabs
             </a>
           </div>
         </div>

@@ -6,13 +6,14 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   buildBuyTx,
+  buildSellTx,
   submitSignedTx,
   getUsdcBalance,
   displayYesFraction,
   getFeeBps,
 } from "@/lib/contract";
 import { config, USDC_TO_stroop } from "@/lib/stellar";
-import { ParsedMarket, MarketState } from "@/lib/types";
+import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
 import { cents, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -54,13 +55,16 @@ function errorMessage(e: TradeError): string {
 
 export function TradePanel({
   market,
+  position,
   onTraded,
 }: {
   market: ParsedMarket;
+  position?: ParsedPosition | null;
   onTraded?: () => void;
 }) {
   const { connected, connecting, connect, signTransaction, getWalletNetwork, address } =
     useWallet();
+  const [mode, setMode] = useState<"buy" | "sell">("buy");
   const [side, setSide] = useState<"yes" | "no">("yes");
   const [amount, setAmount] = useState("");
   const [phase, setPhase] = useState<"idle" | "checking" | "signing" | "submitting">(
@@ -78,6 +82,12 @@ export function TradePanel({
   const invest = Math.max(0, amountNum - feeAmount);
   const estShares = invest / effPrice;
   const potentialPayout = estShares; // each winning share redeems for 1 USDC
+
+  // Sell side: `amount` is a share count. Proceeds ≈ shares × price, less fees
+  // (an estimate — the pool's closed-form + slippage set the exact amount).
+  const sideShares = side === "yes" ? position?.yes ?? 0 : position?.no ?? 0;
+  const grossProceeds = amountNum * effPrice;
+  const estProceeds = Math.max(0, grossProceeds - (feeBps != null ? (grossProceeds * feeBps) / 10000 : 0));
 
   // Read the clock in an effect (not during render) to keep render pure.
   const [now, setNow] = useState(0);
@@ -104,7 +114,7 @@ export function TradePanel({
         ? "Awaiting signature…"
         : phase === "submitting"
           ? "Submitting…"
-          : `Buy ${side === "yes" ? "Yes" : "No"} · ${cents(price)}`;
+          : `${mode === "buy" ? "Buy" : "Sell"} ${side === "yes" ? "Yes" : "No"} · ${cents(price)}`;
 
   async function handleBuy() {
     if (!connected || !address) return;
@@ -183,10 +193,100 @@ export function TradePanel({
     }
   }
 
+  async function handleSell() {
+    if (!connected || !address) return;
+    if (amountNum <= 0 || amountNum > sideShares) return;
+    setError(null);
+    try {
+      setPhase("checking");
+      const net = await getWalletNetwork();
+      if (net !== config.networkPassphrase) {
+        setError({ kind: "wrong-network" });
+        return;
+      }
+
+      let xdr: string;
+      try {
+        xdr = await buildSellTx(
+          address,
+          market.id,
+          USDC_TO_stroop(amountNum), // shares_in (7-decimal scale, same as USDC)
+          0n, // min amount out — slippage guard off for testnet demo
+          side === "yes"
+        );
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/simulation/i.test(msg)) {
+          setError({ kind: "simulation", detail: cleanSimError(msg) });
+        } else {
+          setError({ kind: "generic", detail: msg });
+        }
+        return;
+      }
+
+      setPhase("signing");
+      let signedXdr: string;
+      try {
+        signedXdr = await signTransaction(xdr);
+      } catch (e) {
+        const msg = (e instanceof Error ? e.message : String(e)).toLowerCase();
+        if (/reject|denied|declin|cancel/.test(msg)) {
+          toast.message("Order cancelled");
+          return;
+        }
+        setError({ kind: "wallet-locked" });
+        return;
+      }
+
+      setPhase("submitting");
+      try {
+        const { hash } = await submitSignedTx(signedXdr);
+        toast.success(`Sold · ${hash.slice(0, 8)}…`);
+        setAmount("");
+        onTraded?.();
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (/timed out|timeout/i.test(msg)) {
+          const hash = msg.match(/hash:\s*([0-9a-f]+)/i)?.[1];
+          setError({ kind: "timeout", hash });
+        } else {
+          setError({ kind: "generic", detail: msg });
+        }
+      }
+    } finally {
+      setPhase("idle");
+    }
+  }
+
+  const overSell = mode === "sell" && amountNum > sideShares;
+  const submitDisabled = busy || amountNum <= 0 || overSell;
+
   return (
     <div className="rounded-xl border border-border bg-surface p-5">
       <div className="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
         Order
+      </div>
+
+      {/* Buy / Sell mode */}
+      <div className="mb-4 flex rounded-lg border border-border bg-background p-1">
+        {(["buy", "sell"] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => {
+              setMode(m);
+              setAmount("");
+              setError(null);
+            }}
+            className={cn(
+              "flex-1 rounded-md py-1.5 text-center font-mono text-[12px] uppercase tracking-wide transition-colors",
+              mode === m
+                ? "bg-surface-raised text-foreground"
+                : "text-muted-fg hover:text-secondary-fg"
+            )}
+          >
+            {m}
+          </button>
+        ))}
       </div>
 
       {/* YES / NO toggle */}
@@ -208,7 +308,7 @@ export function TradePanel({
               )}
             >
               <div className="font-mono text-[11px] uppercase tracking-wide text-muted-fg">
-                Buy {s}
+                {mode} {s}
               </div>
               <div
                 className={cn(
@@ -224,12 +324,25 @@ export function TradePanel({
       </div>
 
       {/* Amount */}
-      <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wide text-dim">
-        Amount (USDC)
-      </label>
+      <div className="mb-1.5 flex items-center justify-between">
+        <label className="font-mono text-[11px] uppercase tracking-wide text-dim">
+          {mode === "buy" ? "Amount (USDC)" : "Shares to sell"}
+        </label>
+        {mode === "sell" && (
+          <button
+            onClick={() => {
+              setAmount(sideShares > 0 ? String(sideShares) : "");
+              setError(null);
+            }}
+            className="font-mono text-[11px] text-primary hover:text-primary-hover"
+          >
+            Max {sideShares.toFixed(2)}
+          </button>
+        )}
+      </div>
       <div className="mb-4 flex items-center gap-2">
         <div className="flex flex-1 items-center rounded-lg border border-border-strong bg-background px-3">
-          <span className="font-mono text-sm text-dim">$</span>
+          {mode === "buy" && <span className="font-mono text-sm text-dim">$</span>}
           <input
             inputMode="decimal"
             placeholder="0.00"
@@ -243,27 +356,54 @@ export function TradePanel({
           />
         </div>
         <div className="w-[92px] rounded-lg border border-border-strong bg-background px-2 py-2.5 text-center font-mono text-xs text-muted-fg">
-          {estShares > 0 ? `${estShares.toFixed(0)} sh` : "— sh"}
+          {mode === "buy"
+            ? estShares > 0
+              ? `${estShares.toFixed(0)} sh`
+              : "— sh"
+            : amountNum > 0
+              ? usd(estProceeds)
+              : "$—"}
         </div>
       </div>
 
       {/* Breakdown */}
       <div className="mb-4 space-y-2 font-mono text-[12px]">
         <Line label="Avg. price" value={cents(price)} />
-        <Line label="Est. shares" value={estShares > 0 ? estShares.toFixed(1) : "—"} />
-        {feeBps != null && (
-          <Line
-            label={`Fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
-            value={amountNum > 0 ? usd(feeAmount) : "—"}
-          />
+        {mode === "buy" ? (
+          <>
+            <Line label="Est. shares" value={estShares > 0 ? estShares.toFixed(1) : "—"} />
+            {feeBps != null && (
+              <Line
+                label={`Fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
+                value={amountNum > 0 ? usd(feeAmount) : "—"}
+              />
+            )}
+            <div className="h-px bg-border" />
+            <div className="flex justify-between">
+              <span className="text-secondary-fg">Potential payout</span>
+              <span className="font-semibold text-yes">
+                {potentialPayout > 0 ? usd(potentialPayout) : "—"}
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <Line label="You hold" value={`${sideShares.toFixed(2)} sh`} />
+            {feeBps != null && (
+              <Line
+                label={`Fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
+                value="from proceeds"
+              />
+            )}
+            <div className="h-px bg-border" />
+            <div className="flex justify-between">
+              <span className="text-secondary-fg">Est. proceeds</span>
+              <span className="font-semibold text-foreground">
+                {amountNum > 0 ? `≈ ${usd(estProceeds)}` : "—"}
+              </span>
+            </div>
+          </>
         )}
-        <div className="h-px bg-border" />
-        <div className="flex justify-between">
-          <span className="text-secondary-fg">Potential payout</span>
-          <span className="font-semibold text-yes">
-            {potentialPayout > 0 ? usd(potentialPayout) : "—"}
-          </span>
-        </div>
       </div>
 
       {error && <ErrorBox error={error} />}
@@ -281,14 +421,21 @@ export function TradePanel({
           {connecting ? "Connecting…" : "Connect wallet to trade"}
         </button>
       ) : (
-        <button
-          onClick={() => void handleBuy()}
-          disabled={busy || amountNum <= 0}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
-        >
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          {buttonLabel}
-        </button>
+        <>
+          <button
+            onClick={() => void (mode === "buy" ? handleBuy() : handleSell())}
+            disabled={submitDisabled}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {buttonLabel}
+          </button>
+          {overSell && (
+            <p className="mt-2 text-center font-mono text-[11px] text-no">
+              You only hold {sideShares.toFixed(2)} {side} shares.
+            </p>
+          )}
+        </>
       )}
     </div>
   );

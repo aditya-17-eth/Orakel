@@ -38,6 +38,7 @@ export function MarketCharts({
   const [rows, setRows] = useState<Row[]>([]);
   const [domain, setDomain] = useState<[number, number]>([0, 0]);
   const [hasTrades, setHasTrades] = useState(false);
+  const [tradeCount, setTradeCount] = useState(0);
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -53,6 +54,7 @@ export function MarketCharts({
         if (cancelled) return;
         setConfigured(res.configured);
         setHasTrades(res.points.length > 0);
+        setTradeCount(res.points.length);
         const now = Date.now();
         const base: Row[] = res.points.map((p) => ({
           t: p.t,
@@ -199,12 +201,23 @@ export function MarketCharts({
                   content={<VolumeTooltip fmtTime={fmtTime} />}
                   cursor={{ fill: "var(--surface-raised)" }}
                 />
-                <Bar dataKey="volume" fill="var(--border-stronger)" isAnimationActive={false} />
+                <Bar
+                  dataKey="volume"
+                  fill="var(--border-stronger)"
+                  barSize={8}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
             Volume
+            {tradeCount > 0 && (
+              <span className="text-muted-fg">
+                {" · "}
+                {tradeCount} {tradeCount === 1 ? "trade" : "trades"}
+              </span>
+            )}
           </div>
         </>
       )}

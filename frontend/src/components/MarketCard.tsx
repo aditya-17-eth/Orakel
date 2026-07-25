@@ -1,13 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { ParsedMarket, MarketState } from "@/lib/types";
+import { ParsedMarket, MarketState, Outcome } from "@/lib/types";
 import { yesPriceBps } from "@/lib/contract";
 import { cents, shortDate } from "@/lib/format";
 import { CategoryChip, StatusBadge, SplitBar } from "@/components/market/primitives";
 
+// Preview price for the card. Open markets show the live AMM price. Resolved
+// markets can't (resolve_market zeroes both reserves → a misleading flat 50/50),
+// so show the settled outcome as a near-certain 99/1 — the winning side visually
+// dominant while keeping a 1% sliver of the losing color so the bar reads as a
+// decided market, not an empty pool. Void stays an even 50/50 (pays both sides).
+function previewYesFraction(market: ParsedMarket): number {
+  if (market.state === MarketState.Resolved) {
+    if (market.outcome === Outcome.Yes) return 0.99;
+    if (market.outcome === Outcome.No) return 0.01;
+    return 0.5; // Void
+  }
+  return yesPriceBps(market) / 10000;
+}
+
 export function MarketCard({ market }: { market: ParsedMarket }) {
-  const yes = yesPriceBps(market) / 10000;
+  const yes = previewYesFraction(market);
   const showStatus = market.state !== MarketState.Open;
 
   return (

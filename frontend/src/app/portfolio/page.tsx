@@ -312,7 +312,7 @@ export default function PortfolioPage() {
               }
             />
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto pr-1">
               {activity.slice(0, 20).map((a, i) => (
                 <ActivityRow key={`${a.txHash}-${i}`} a={a} markets={markets} />
               ))}

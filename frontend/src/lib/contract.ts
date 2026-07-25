@@ -460,7 +460,9 @@ function parseMarket(raw: Market): ParsedMarket {
 export function yesPriceBps(market: ParsedMarket): number {
   const total = market.yesReserve + market.noReserve;
   if (total === 0) return 5000;
-  return Math.round((market.yesReserve / total) * 10000);
+  // Matches the contract: P(yes) = no_reserve / (yes_reserve + no_reserve)
+  // (Gnosis FPMM — an outcome's price is proportional to the *opposite* reserve).
+  return Math.round((market.noReserve / total) * 10000);
 }
 
 /**
