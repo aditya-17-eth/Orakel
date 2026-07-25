@@ -228,6 +228,10 @@ function SignalMarketPreview() {
 
 function MarketTape() {
   const items = ["Trade", "Challenge", "Resolve", "Claim", "Repeat"];
+  // Repeat the sequence enough times that a single group always overflows the
+  // widest viewports; the two identical groups then loop seamlessly at -50%
+  // without leaving empty space on the right.
+  const sequence = Array.from({ length: 4 }).flatMap(() => items);
 
   return (
     <div className="overflow-hidden border-b border-border bg-surface py-3.5">
@@ -238,9 +242,9 @@ function MarketTape() {
             aria-hidden={group === 1}
             className="flex shrink-0 items-center"
           >
-            {items.map((item) => (
+            {sequence.map((item, index) => (
               <div
-                key={`${group}-${item}`}
+                key={`${group}-${index}`}
                 className="flex items-center gap-5 pr-5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-fg sm:gap-8 sm:pr-8 sm:text-xs"
               >
                 <span>{item}</span>

@@ -132,7 +132,7 @@ function StoryIntro() {
       <div className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
         The resolution signal
       </div>
-      <h2 className="mt-4 max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.03em] text-balance sm:text-5xl">
+      <h2 className="mt-4 max-w-2xl text-3xl font-semibold leading-tight tracking-[-0.03em] text-balance sm:text-4xl lg:text-5xl">
         Follow a market from belief to truth.
       </h2>
     </div>
@@ -151,17 +151,17 @@ function SignalDial({
   haloScale: MotionValue<number>;
 }) {
   return (
-    <div className="relative flex min-h-0 items-center justify-center md:min-h-[560px]">
-      <div className="absolute left-0 top-0 hidden md:block">
+    <div className="relative flex min-h-0 flex-col items-center justify-center gap-8 md:min-h-[560px] md:items-stretch md:gap-10">
+      <div className="hidden md:block">
         <StoryIntro />
       </div>
 
       <motion.div
         style={{ scale: haloScale }}
-        className="absolute h-52 w-52 rounded-full bg-primary/10 blur-3xl sm:h-72 sm:w-72"
+        className="pointer-events-none absolute bottom-0 left-1/2 h-52 w-52 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl sm:h-72 sm:w-72"
       />
 
-      <div className="relative aspect-square w-[min(72vw,270px)] sm:w-[330px] md:mt-20 md:w-[410px]">
+      <div className="relative mx-auto aspect-square w-[min(72vw,270px)] shrink-0 sm:w-[330px] md:w-[380px] lg:w-[410px]">
         <div className="absolute inset-0 rounded-full border border-border-strong bg-background/75 shadow-[0_0_90px_rgba(123,116,255,0.08)] backdrop-blur-xl" />
         <div className="absolute inset-[8%] rounded-full border border-dashed border-border-strong" />
         <div className="absolute left-1/2 top-[10%] h-[80%] w-px -translate-x-1/2 bg-border" />
@@ -205,9 +205,6 @@ function SignalDial({
           </span>
           <span className="mt-1 font-mono text-3xl font-semibold tracking-[-0.08em] sm:text-5xl">
             50<span className="text-base text-muted-fg sm:text-xl">¢</span>
-          </span>
-          <span className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-yes sm:text-[10px]">
-            Live on testnet
           </span>
         </div>
 
