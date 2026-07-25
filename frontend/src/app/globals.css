@@ -130,9 +130,22 @@
   html {
     @apply font-sans;
     color-scheme: dark;
+    scroll-behavior: smooth;
   }
   body {
     @apply bg-background text-foreground antialiased;
+    min-width: 320px;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(123, 116, 255, 0.16);
+    touch-action: manipulation;
+  }
+  ::selection {
+    background: rgba(123, 116, 255, 0.32);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
   }
   /* Tabular, aligned numerics everywhere mono is used */
   .font-mono {
@@ -154,6 +167,13 @@
     background: var(--border-strong);
     border-radius: 9999px;
   }
+  .signal-grid {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: linear-gradient(to bottom, black, transparent 92%);
+  }
 }
 
 @keyframes fade-in-up {
@@ -169,4 +189,39 @@
 
 .animate-fade-in-up {
   animation: fade-in-up 0.5s ease-out forwards;
+}
+
+@keyframes market-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.market-tape {
+  animation: market-tape 22s linear infinite;
+  will-change: transform;
+}
+
+@media (max-width: 767px) {
+  .mobile-safe-bottom {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .market-tape {
+    animation: none;
+  }
 }

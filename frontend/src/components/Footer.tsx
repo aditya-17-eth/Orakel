@@ -24,7 +24,7 @@ function ColLink({ href, children }: { href: string; children: React.ReactNode }
 export function Footer() {
   return (
     <footer className="border-t border-border bg-background-deep">
-      <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-10">
+      <div className="mx-auto max-w-[1320px] px-4 pb-28 pt-12 sm:px-10 md:pb-12">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
