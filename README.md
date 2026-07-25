@@ -200,7 +200,7 @@ Copy [`.env.example`](.env.example) and set at least:
 
 
 <!-- TODO: replace with your post -->
-> _"…"_ — [@adity0ux](https://x.com/adity0ux) · `TODO: link to post`
+> _"…"_ — [@adity0ux](https://x.com/orakellabs) · `TODO: link to post`
 
 ## 💬 User feedback
 
