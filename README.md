@@ -128,13 +128,13 @@ Orakel/
 └─ scripts/admin-tx.sh               # 2-of-3 admin multisig helper
 ```
 
-## Deployed on Stellar Testnet
+## Deployed on Stellar Mainnet
 
 | Contract | Address |
 | --- | --- |
-| Prediction market | [`CCSSW2PL…H55UY`](https://stellar.expert/explorer/testnet/contract/CCSSW2PLSWIF67GPHUUK64LBSPAPVL3PZH2OEZWCCQIGUUN475ZH55UY) |
-| Test USDC (SAC) | [`CDI5NQEK…GXKKX`](https://stellar.expert/explorer/testnet/contract/CDI5NQEKCZ67GAL57E3CUFQ3P6WCB3O4Q4DQIJDLP3UCLEJLFCYGXKKX) |
-| Reflector oracle | [`CCYOZJCO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+| Prediction market | [`CDWO75XQ…J5EHF`](https://stellar.expert/explorer/public/contract/CDWO75XQFF5DDPBDZKYYN2INFRX3PY4N6XW45WGASE3MVLGZOQXJ5EHF) |
+| USDC (SAC) | [`CCW67TSZ…JMI75`](https://stellar.expert/explorer/public/contract/CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75) |
+| Reflector oracle | [`CAFJZQWS…34DLN`](https://stellar.expert/explorer/public/contract/CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN) |
 
 ---
 

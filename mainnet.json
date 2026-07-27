@@ -1,0 +1,92 @@
+{
+  "network": {
+    "name": "mainnet",
+    "passphrase": "Public Global Stellar Network ; September 2015",
+    "rpc_url": "https://mainnet.sorobanrpc.com"
+  },
+  "git": {
+    "tag": "mainnet-v1",
+    "commit": "17e79aeb2f344d0fd00c35250f69b731e983d797"
+  },
+  "toolchain": {
+    "stellar_cli": "stellar 23.1.4 (4b99a259b43aef27ca0ca07134ffe293b3f748bc)",
+    "stellar_xdr": "23.0.0 (e83a6337204ecfdb0ac0d44ffb857130c1249b1b)",
+    "rustc": "1.90.0 (1159e78c4 2025-09-14)",
+    "wasm_target": "wasm32v1-none",
+    "soroban_sdk": "21.7.7"
+  },
+  "build": {
+    "commands": [
+      "stellar contract build",
+      "stellar contract optimize --wasm target/wasm32v1-none/release/orakel_prediction_market.wasm"
+    ],
+    "package": "orakel-prediction-market",
+    "raw_wasm": {
+      "path": "contracts/orakel-contracts/contracts/prediction-market/target/wasm32v1-none/release/orakel_prediction_market.wasm",
+      "bytes": 30255,
+      "sha256": "8d7b6bb07aad3846902acc6d9ba458e036ff2a805558bf6cdd400fde57798cd9"
+    },
+    "optimized_wasm": {
+      "path": "contracts/orakel-contracts/contracts/prediction-market/target/wasm32v1-none/release/orakel_prediction_market.optimized.wasm",
+      "bytes": 26183,
+      "sha256": "6ce358737803c08f60e02bb95d1377bf14412e4378d702ed137e6bbf189c6b66"
+    },
+    "reduction_bytes": 4072,
+    "reduction_pct": 13.46,
+    "reproducible_note": "cargo clean -p + rebuild produced byte-identical raw wasm hash; toolchain normalizes raw wasm mtime deterministically."
+  },
+  "contract_id": "CDWO75XQFF5DDPBDZKYYN2INFRX3PY4N6XW45WGASE3MVLGZOQXJ5EHF",
+  "wasm_hash_onchain": "6ce358737803c08f60e02bb95d1377bf14412e4378d702ed137e6bbf189c6b66",
+  "deploy_record": {
+    "upload_tx": "26f6a239767ff0454bcaa3b0b998d2f33f8b82e694899cd96b48e9685e95a1f9",
+    "upload_fee_xlm": 29.0116466,
+    "deploy_tx": "ba78255eaea0f3bdf422cf757de11de029aee60c73b06aca5bb4987aefc95ac6",
+    "deploy_fee_xlm": 0.0183204,
+    "deploy_salt": "813ec81f5c0aaa86e34eeba2832fde480953178bb844d70ace162affcf7f1020",
+    "submit_rpc_note": "Configured RPC mainnet.sorobanrpc.com returns HTTP 403 on sendTransaction (reads OK). Submissions relayed via https://soroban-rpc.mainnet.stellar.gateway.fm. Signed txs unchanged by relay.",
+    "initialized": true,
+    "initialize_tx": "adea5eebeca22bdeb98e2ff432eb2b051db80f8cf12e5d9bbbd250fd4f7e636c",
+    "initialize_fee_xlm": 0.0800883
+  },
+  "usdc_sac": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+  "reflector_crypto": "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN",
+  "reflector_verification": {
+    "decimals": 14,
+    "resolution": 300,
+    "btc_encoding": "Asset::Other(\"BTC\") = {\"Other\":\"BTC\"}",
+    "btc_lastprice_raw": "6407581196670239801",
+    "btc_lastprice_usd_approx": 64075.81,
+    "eth_lastprice_usd_approx": 1863.79,
+    "verdict": "PASS — matches testnet (decimals 14, resolution 300); bots reflector.js/parse.js scaling unchanged",
+    "verified_at_utc": "2026-07-25T16:35:00Z"
+  },
+  "admin_g_address": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+  "arbiter_g_address": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+  "deployer_g_address": "GD7FWI6ZSREFYUUVRAN7WNAGBHAG4V3PI37KI2X644XJSABODNNSOFJC",
+  "key_identities": {
+    "deployer": "orakel-mainnet-deployer",
+    "admin": "orakel-mainnet-admin",
+    "note": "secrets stored in stellar CLI keystore (Windows Secure Store); never exported to any file"
+  },
+  "initialize_args": {
+    "admin": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+    "arbiter": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+    "token": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    "protocol_fee_bps": 100,
+    "lp_fee_bps": 100,
+    "min_bond": "500000000"
+  },
+  "post_init_readback": {
+    "Admin": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+    "Arbiter": "GC47JBR3Q6W4TSVGCQD5N65IEHGRSHNJEDRAYHAIJFZEXRSNPW522C4J",
+    "Token": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    "Paused": false,
+    "ProtocolFeeBps": 100,
+    "LpFeeBps": 100,
+    "MinBond": "500000000",
+    "MarketCount": 0,
+    "ProtocolFees": "0",
+    "market_count_entrypoint": 0,
+    "note": "Contract has no on-chain oracle fn; BTC price verified directly against Reflector in reflector_verification (Step 6)."
+  }
+}
