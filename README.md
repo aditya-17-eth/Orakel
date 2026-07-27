@@ -17,8 +17,10 @@
 ## 🎬 Demo
 
 
-- **▶️ Demo video:** <!-- TODO --> `https://…`
-- **🌐 Live demo:** <!-- TODO --> `https://orakel-one.vercel.app/`
+- **▶️ Demo video:** https://drive.google.com/file/d/1_dNSuaSFdRzRp9vqipunaRKh39AmaYEP/view?usp=sharing
+
+
+- **🌐 Live demo:** https://orakel-one.vercel.app/
 
 <!-- Optionally embed a clickable thumbnail once the video is up:
 [![Watch the demo](docs/assets/demo-thumbnail.png)](https://TODO-demo-video)
@@ -198,7 +200,7 @@ Copy [`.env.example`](.env.example) and set at least:
 
 
 <!-- TODO: replace with your post -->
-> _"…"_ — [@adity0ux](https://x.com/adity0ux) · `TODO: link to post`
+> _"…"_ — [@adity0ux](https://x.com/orakellabs) · `TODO: link to post`
 
 ## 💬 User feedback
 
