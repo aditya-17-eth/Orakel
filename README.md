@@ -98,6 +98,10 @@ The full adversarial run (tx hashes, timings) lives in [`docs/adversarial-run.js
 - 🤖 **Keeper / watcher / finalizer bots** re-deriving outcomes from byte-identical oracle reads
 - 🔮 **Reflector oracle** for tamper-evident historical prices
 - 👤 **Wallet-signed user profiles**, 🥇 **leaderboard**, 📊 **portfolio & P&L**
+- 🔔 **Local watchlists and in-app lifecycle alerts** with explicit preferences
+- 🔎 **Public discovery analytics** — trending, closing/resolving soon, volume, trades, and traders
+- 🧾 **Wallet-signed market reports** with rate limits and an immutable review audit trail
+- 🟢 **Public protocol status** and abuse-resistant Stellar Testnet onboarding
 - 🛠️ **Admin market creation** (2-of-3 multisig)
 
 ## Architecture
@@ -187,6 +191,10 @@ Copy [`.env.example`](.env.example) and set at least:
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side indexer/profile/leaderboard reads |
 | `NEXT_PUBLIC_ADMIN_ADDRESS` | Reveals the in-app admin link for the admin wallet |
 | `RPC_URL` / `NETWORK_PASSPHRASE` / `CONTRACT_ID` | Bot runtime |
+
+Apply the Supabase migrations in numeric order. Migration
+`005_public_market_reports.sql` adds the report audit trail and efficient
+server-side discovery metrics used by the public-market pages.
 
 ## Tech stack
 

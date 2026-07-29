@@ -44,6 +44,7 @@ export function Footer() {
             </div>
             <ColLink href="/markets">Markets</ColLink>
             <ColLink href="/portfolio">Portfolio</ColLink>
+            <ColLink href="/watchlist">Watchlist & alerts</ColLink>
             <ColLink href="/leaderboard">Leaderboard</ColLink>
             <span className="flex items-center gap-2">
               <ColLink href="/leverage">Leverage</ColLink>
@@ -59,6 +60,8 @@ export function Footer() {
               Protocol
             </div>
             <ColLink href="/whitepaper">Whitepaper</ColLink>
+            <ColLink href="/status">Protocol status</ColLink>
+            <ColLink href="/onboarding">Testnet setup</ColLink>
             <ColLink href={CONTRACT_EXPLORER}>Contract ↗</ColLink>
             <ColLink href={`${REPO}/blob/master/README.md`}>Readme ↗</ColLink>
             <span className="text-sm text-dim">Built on Stellar / Soroban</span>

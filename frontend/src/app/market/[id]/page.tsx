@@ -5,12 +5,14 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getMarket, getUserPosition, displayYesFraction } from "@/lib/contract";
-import { fetchTrades } from "@/lib/api";
+import { fetchMarketMetrics, fetchTrades } from "@/lib/api";
 import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
+import type { MarketMetric } from "@/lib/market-metrics";
 import { useWallet } from "@/components/WalletProvider";
 import { MarketCharts } from "@/components/market/MarketCharts";
 import { ResolutionTimeline } from "@/components/market/ResolutionTimeline";
 import { CriteriaPanel } from "@/components/market/CriteriaPanel";
+import { MarketActions } from "@/components/market/MarketActions";
 import { TradePanel } from "@/components/TradePanel";
 import { ClaimPanel } from "@/components/ClaimPanel";
 import { LiquidityPanel } from "@/components/LiquidityPanel";
@@ -30,6 +32,7 @@ export default function MarketDetailPage() {
   const [market, setMarket] = useState<ParsedMarket | null>(null);
   const [loading, setLoading] = useState(true);
   const [volume, setVolume] = useState<number | null>(null);
+  const [metric, setMetric] = useState<MarketMetric | null>(null);
   const [position, setPosition] = useState<ParsedPosition | null>(null);
 
   const load = useCallback(async () => {
@@ -43,9 +46,18 @@ export default function MarketDetailPage() {
   }, [load]);
 
   useEffect(() => {
-    fetchTrades(id, "ALL")
-      .then((r) => setVolume(r.configured ? r.totalVolume : null))
-      .catch(() => setVolume(null));
+    Promise.all([fetchTrades(id, "ALL"), fetchMarketMetrics()])
+      .then(([trades, allMetrics]) => {
+        setVolume(trades.configured ? trades.totalVolume : null);
+        setMetric(
+          allMetrics.metrics.find((candidate) => candidate.marketId === id) ??
+            null
+        );
+      })
+      .catch(() => {
+        setVolume(null);
+        setMetric(null);
+      });
   }, [id]);
 
   const loadPosition = useCallback(async () => {
@@ -118,6 +130,9 @@ export default function MarketDetailPage() {
             YES · {cents(1 - yes)} NO
           </span>
         </div>
+        <div className="mt-2">
+          <MarketActions marketId={market.id} question={market.question} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
@@ -129,9 +144,11 @@ export default function MarketDetailPage() {
             resolveTime={market.resolveTime}
           />
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <Stat label="Volume" value={volume != null ? compactUsd(volume) : "—"} />
             <Stat label="Liquidity" value={compactUsd(market.collateralLocked)} />
+            <Stat label="Trades" value={metric ? String(metric.trades) : "—"} />
+            <Stat label="Trading fee" value="2%" />
             <div className="col-span-2 sm:col-span-1">
               <Stat label="Resolves" value={dateTime(market.resolveTime)} small />
             </div>

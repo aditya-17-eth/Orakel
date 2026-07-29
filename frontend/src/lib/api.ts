@@ -9,6 +9,7 @@ import type { ProfileResponse } from "@/app/api/profile/[address]/route";
 import type { ProfileSaveResponse } from "@/app/api/profile/route";
 import type { ProfilesBatchResponse } from "@/app/api/profiles/route";
 import type { Profile } from "./profile";
+import type { MarketMetric } from "./market-metrics";
 
 export type ChartRange = "1H" | "24H" | "ALL";
 
@@ -27,6 +28,12 @@ export function fetchTrades(marketId: number, range: ChartRange) {
 export function fetchTimeline(marketId: number) {
   return getJson<{ events: TimelineEvent[]; configured: boolean }>(
     `/api/markets/${marketId}/timeline`
+  );
+}
+
+export function fetchMarketMetrics() {
+  return getJson<{ metrics: MarketMetric[]; configured: boolean }>(
+    "/api/markets/metrics"
   );
 }
 
