@@ -11,8 +11,14 @@ import {
   getUsdcBalance,
   displayYesFraction,
   getFeeBps,
+  NoQuoteError,
 } from "@/lib/contract";
-import { config, USDC_TO_stroop } from "@/lib/stellar";
+import {
+  config,
+  USDC_TO_stroop,
+  DEFAULT_SLIPPAGE_BPS,
+  NETWORK,
+} from "@/lib/stellar";
 import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
 import { cents, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -22,6 +28,7 @@ type TradeError =
   | { kind: "wallet-locked" }
   | { kind: "insufficient-balance"; balance: number | null }
   | { kind: "simulation"; detail: string }
+  | { kind: "slippage" }
   | { kind: "timeout"; hash?: string }
   | { kind: "generic"; detail: string };
 
@@ -30,9 +37,26 @@ const ERROR_COPY: Record<TradeError["kind"], { title: string }> = {
   "wallet-locked": { title: "Wallet locked" },
   "insufficient-balance": { title: "Insufficient balance" },
   simulation: { title: "Trade can’t be completed" },
+  slippage: { title: "Price moved" },
   timeout: { title: "Confirmation timed out" },
   generic: { title: "Something went wrong" },
 };
+
+// Test USDC on testnet, the real asset on mainnet.
+const USDC_LABEL = NETWORK === "mainnet" ? "USDC" : "test USDC";
+const SLIPPAGE_LABEL = `${(DEFAULT_SLIPPAGE_BPS / 100).toFixed(
+  DEFAULT_SLIPPAGE_BPS % 100 === 0 ? 0 : 2
+)}%`;
+
+/**
+ * The contract's `SlippageExceeded = 20` revert, which Soroban surfaces as
+ * `Error(Contract, #20)` inside the simulation error string.
+ */
+const SLIPPAGE_EXCEEDED_CODE = 20;
+function isSlippageRevert(message: string): boolean {
+  const m = /Error\(Contract,\s*#(\d+)\)/.exec(message);
+  return m ? Number(m[1]) === SLIPPAGE_EXCEEDED_CODE : false;
+}
 
 function errorMessage(e: TradeError): string {
   switch (e.kind) {
@@ -42,10 +66,12 @@ function errorMessage(e: TradeError): string {
       return "Your wallet is locked. Unlock it, then submit the order again.";
     case "insufficient-balance":
       return e.balance != null
-        ? `You have ${usd(e.balance)} test USDC — not enough for this order.`
-        : "You don’t have enough test USDC for this order.";
+        ? `You have ${usd(e.balance)} ${USDC_LABEL} — not enough for this order.`
+        : `You don’t have enough ${USDC_LABEL} for this order.`;
     case "simulation":
       return `The network rejected the trade: ${e.detail}`;
+    case "slippage":
+      return `The price moved by more than ${SLIPPAGE_LABEL} while the order was being prepared, so it was not filled. Try again to get a fresh quote.`;
     case "timeout":
       return "The network didn’t confirm in time. Check your wallet history before retrying.";
     case "generic":
@@ -140,16 +166,19 @@ export function TradePanel({
       // 3) build + simulate
       let xdr: string;
       try {
+        // min_shares_out is derived inside from the simulated quote and
+        // DEFAULT_SLIPPAGE_BPS — never zero.
         xdr = await buildBuyTx(
           address,
           market.id,
           USDC_TO_stroop(amountNum),
-          0n, // min shares out — slippage guard off for testnet demo
           side === "yes"
         );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (/simulation/i.test(msg)) {
+        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
+          setError({ kind: "slippage" });
+        } else if (/simulation/i.test(msg)) {
           setError({ kind: "simulation", detail: cleanSimError(msg) });
         } else {
           setError({ kind: "generic", detail: msg });
@@ -207,16 +236,19 @@ export function TradePanel({
 
       let xdr: string;
       try {
+        // min_amount_out is derived inside from the simulated quote and
+        // DEFAULT_SLIPPAGE_BPS — never zero.
         xdr = await buildSellTx(
           address,
           market.id,
           USDC_TO_stroop(amountNum), // shares_in (7-decimal scale, same as USDC)
-          0n, // min amount out — slippage guard off for testnet demo
           side === "yes"
         );
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (/simulation/i.test(msg)) {
+        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
+          setError({ kind: "slippage" });
+        } else if (/simulation/i.test(msg)) {
           setError({ kind: "simulation", detail: cleanSimError(msg) });
         } else {
           setError({ kind: "generic", detail: msg });
@@ -378,6 +410,7 @@ export function TradePanel({
                 value={amountNum > 0 ? usd(feeAmount) : "—"}
               />
             )}
+            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
             <div className="h-px bg-border" />
             <div className="flex justify-between">
               <span className="text-secondary-fg">Potential payout</span>
@@ -395,6 +428,7 @@ export function TradePanel({
                 value="from proceeds"
               />
             )}
+            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
             <div className="h-px bg-border" />
             <div className="flex justify-between">
               <span className="text-secondary-fg">Est. proceeds</span>

@@ -1,5 +1,13 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { rpc, config, CONTRACT_ID, USDC_SAC, stroopToUSDC } from "./stellar";
+import {
+  rpc,
+  submitRpc,
+  config,
+  CONTRACT_ID,
+  USDC_SAC,
+  stroopToUSDC,
+  DEFAULT_SLIPPAGE_BPS,
+} from "./stellar";
 import { Market, MarketState, Outcome, ParsedMarket, Position, ParsedPosition } from "./types";
 
 // Throwaway source for read-only simulations (never signed/submitted).
@@ -151,74 +159,119 @@ export async function getUserLpShares(
 //   add_liquidity(env, market_id: u64, from: Address, amount: i128)
 //   remove_liquidity(env, market_id: u64, from: Address, lp_amount: i128)
 
+/**
+ * Thrown when a trade's slippage guard cannot be derived. We fail closed —
+ * submitting with a zero floor would fill at any price, which is the exact
+ * exposure the guard exists to prevent.
+ */
+export class NoQuoteError extends Error {
+  constructor() {
+    super("Simulation returned no quote, so no slippage guard could be set.");
+    this.name = "NoQuoteError";
+  }
+}
+
+/**
+ * Build a `buy`/`sell` transaction with a real on-chain slippage guard.
+ *
+ * The pool's price is a closed-form function of its reserves, so the only
+ * trustworthy quote is the contract's own. Pass 1 simulates with a zero floor
+ * purely to read the returned amount; pass 2 rebuilds the identical call with
+ * `quote × (1 − tolerance)` as `min_shares_out` / `min_amount_out`. If the
+ * price moves further than the tolerance between simulation and execution, the
+ * contract reverts the trade instead of filling it at any price.
+ *
+ * Each pass loads the account afresh: `TransactionBuilder` consumes the
+ * sequence number, so reusing the pass-1 `Account` would build pass 2 one
+ * sequence too high and the submission would fail.
+ */
+async function buildGuardedTradeTx(
+  method: "buy" | "sell",
+  sourceAddress: string,
+  marketId: number,
+  amountIn: bigint,
+  isYes: boolean,
+  slippageBps: number
+): Promise<string> {
+  const bps = Math.min(Math.max(Math.round(slippageBps), 0), 10_000);
+
+  const build = async (minOut: bigint) => {
+    const account = await rpc.getAccount(sourceAddress);
+    const contract = new StellarSdk.Contract(CONTRACT_ID);
+    return new StellarSdk.TransactionBuilder(account, {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: config.networkPassphrase,
+    })
+      .addOperation(
+        contract.call(
+          method,
+          StellarSdk.nativeToScVal(marketId, { type: "u64" }),   // market_id first
+          new StellarSdk.Address(sourceAddress).toScVal(),         // from
+          StellarSdk.xdr.ScVal.scvBool(isYes),                    // buy_yes / sell_yes
+          StellarSdk.nativeToScVal(amountIn, { type: "i128" }),   // amount_in / shares_in
+          StellarSdk.nativeToScVal(minOut, { type: "i128" })      // min_*_out
+        )
+      )
+      .setTimeout(180)
+      .build();
+  };
+
+  const simulateOrThrow = async (tx: StellarSdk.Transaction) => {
+    const sim = await rpc.simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim)) {
+      throw new Error(`Simulation failed: ${sim.error}`);
+    }
+    return sim;
+  };
+
+  // Pass 1 — quote the trade. Both entrypoints return an i128 (shares out for
+  // buy, collateral out for sell).
+  const quoteSim = await simulateOrThrow(await build(0n));
+  const retval = quoteSim.result?.retval;
+  const quoted = retval
+    ? (StellarSdk.scValToNative(retval) as unknown)
+    : undefined;
+  if (typeof quoted !== "bigint" || quoted <= 0n) throw new NoQuoteError();
+
+  // Pass 2 — the same call, now floored.
+  const minOut = (quoted * BigInt(10_000 - bps)) / 10_000n;
+  const guarded = await build(minOut);
+  const sim = await simulateOrThrow(guarded);
+  return StellarSdk.rpc.assembleTransaction(guarded, sim).build().toXDR();
+}
+
 export async function buildBuyTx(
   sourceAddress: string,
   marketId: number,
   collateralIn: bigint,
-  minSharesOut: bigint,
-  buyYes: boolean
+  buyYes: boolean,
+  slippageBps: number = DEFAULT_SLIPPAGE_BPS
 ): Promise<string> {
-  const account = await rpc.getAccount(sourceAddress);
-  const contract = new StellarSdk.Contract(CONTRACT_ID);
-
-  const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: StellarSdk.BASE_FEE,
-    networkPassphrase: config.networkPassphrase,
-  })
-    .addOperation(
-      contract.call(
-        "buy",
-        StellarSdk.nativeToScVal(marketId, { type: "u64" }),      // market_id first
-        new StellarSdk.Address(sourceAddress).toScVal(),            // from
-        StellarSdk.xdr.ScVal.scvBool(buyYes),                      // buy_yes: bool
-        StellarSdk.nativeToScVal(collateralIn, { type: "i128" }),  // amount_in
-        StellarSdk.nativeToScVal(minSharesOut, { type: "i128" })   // min_shares_out
-      )
-    )
-    .setTimeout(180)
-    .build();
-
-  const sim = await rpc.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-    throw new Error(`Simulation failed: ${sim.error}`);
-  }
-
-  return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
+  return buildGuardedTradeTx(
+    "buy",
+    sourceAddress,
+    marketId,
+    collateralIn,
+    buyYes,
+    slippageBps
+  );
 }
 
 export async function buildSellTx(
   sourceAddress: string,
   marketId: number,
   sharesIn: bigint,
-  minCollateralOut: bigint,
-  sellYes: boolean
+  sellYes: boolean,
+  slippageBps: number = DEFAULT_SLIPPAGE_BPS
 ): Promise<string> {
-  const account = await rpc.getAccount(sourceAddress);
-  const contract = new StellarSdk.Contract(CONTRACT_ID);
-
-  const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: StellarSdk.BASE_FEE,
-    networkPassphrase: config.networkPassphrase,
-  })
-    .addOperation(
-      contract.call(
-        "sell",
-        StellarSdk.nativeToScVal(marketId, { type: "u64" }),           // market_id first
-        new StellarSdk.Address(sourceAddress).toScVal(),                 // from
-        StellarSdk.xdr.ScVal.scvBool(sellYes),                          // sell_yes: bool
-        StellarSdk.nativeToScVal(sharesIn, { type: "i128" }),           // shares_in
-        StellarSdk.nativeToScVal(minCollateralOut, { type: "i128" })    // min_amount_out
-      )
-    )
-    .setTimeout(180)
-    .build();
-
-  const sim = await rpc.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-    throw new Error(`Simulation failed: ${sim.error}`);
-  }
-
-  return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
+  return buildGuardedTradeTx(
+    "sell",
+    sourceAddress,
+    marketId,
+    sharesIn,
+    sellYes,
+    slippageBps
+  );
 }
 
 export async function buildClaimTx(
@@ -404,7 +457,9 @@ export async function submitSignedTx(signedXdr: string): Promise<{ hash: string 
     config.networkPassphrase
   ) as StellarSdk.Transaction;
 
-  const response = await rpc.sendTransaction(tx);
+  // Submit on the write RPC (same node as `rpc` unless the network splits them),
+  // and poll it too — it is guaranteed to know the tx it just accepted.
+  const response = await submitRpc.sendTransaction(tx);
   if (response.status === "ERROR") {
     throw new Error(`Transaction failed: ${response.errorResult}`);
   }
@@ -413,13 +468,13 @@ export async function submitSignedTx(signedXdr: string): Promise<{ hash: string 
   const POLL_INTERVAL_MS = 1_000;
   const deadline = Date.now() + MAX_POLL_MS;
 
-  let getResponse = await rpc.getTransaction(response.hash);
+  let getResponse = await submitRpc.getTransaction(response.hash);
   while (getResponse.status === "NOT_FOUND") {
     if (Date.now() > deadline) {
       throw new Error(`Transaction timed out after ${MAX_POLL_MS / 1000}s (hash: ${response.hash})`);
     }
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
-    getResponse = await rpc.getTransaction(response.hash);
+    getResponse = await submitRpc.getTransaction(response.hash);
   }
 
   if (getResponse.status === "SUCCESS") {

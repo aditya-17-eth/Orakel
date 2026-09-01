@@ -1,5 +1,7 @@
 // Display formatting helpers. Numbers are shown in JetBrains Mono in the UI.
 
+import { preset } from "./networks";
+
 export function cents(prob: number): string {
   return `${Math.round(prob * 100)}¢`;
 }
@@ -67,7 +69,12 @@ export function truncateAddr(addr: string, lead = 4, tail = 4): string {
   return `${addr.slice(0, lead)}…${addr.slice(-tail)}`;
 }
 
-export const STELLAR_EXPERT_TX = (hash: string) =>
-  `https://stellar.expert/explorer/testnet/tx/${hash}`;
+// Explorer links follow the active network — `public` is stellar.expert's
+// segment for mainnet.
+const EXPLORER_BASE = `https://stellar.expert/explorer/${preset.explorerPath}`;
+
+export const STELLAR_EXPERT_TX = (hash: string) => `${EXPLORER_BASE}/tx/${hash}`;
 export const STELLAR_EXPERT_ACCOUNT = (addr: string) =>
-  `https://stellar.expert/explorer/testnet/account/${addr}`;
+  `${EXPLORER_BASE}/account/${addr}`;
+export const STELLAR_EXPERT_CONTRACT = (id: string) =>
+  `${EXPLORER_BASE}/contract/${id}`;

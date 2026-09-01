@@ -12,7 +12,7 @@
 // branch on it without string-matching.
 
 import { BASE_FEE, Operation, TransactionBuilder, rpc, scValToNative } from '@stellar/stellar-sdk';
-import { NETWORK_PASSPHRASE, server } from './config.js';
+import { NETWORK_PASSPHRASE, server, submitServer } from './config.js';
 
 /** Stages the write path moves through, in order. */
 export const InvokeStage = Object.freeze({
@@ -128,10 +128,11 @@ export async function invoke(contractId, method, args = [], { signer, timeoutMs 
     throw new InvokeError(`sign/assemble failed for ${method}: ${err?.message ?? err}`, { stage: InvokeStage.SIGN, cause: err });
   }
 
-  // 4. submit.
+  // 4. submit — on `submitServer`, which is the read server unless the network
+  // splits them (mainnet's primary RPC serves reads but 403s on submission).
   let sent;
   try {
-    sent = await server.sendTransaction(prepared);
+    sent = await submitServer.sendTransaction(prepared);
   } catch (err) {
     throw new InvokeError(`submit request failed for ${method}: ${err?.message ?? err}`, { stage: InvokeStage.SUBMIT, cause: err });
   }
@@ -145,12 +146,14 @@ export async function invoke(contractId, method, args = [], { signer, timeoutMs 
   const hash = sent.hash;
 
   // 5. confirm — poll until the tx leaves NOT_FOUND or the budget runs out.
+  // Poll the node that accepted the tx: it is guaranteed to know about it,
+  // whereas the read node may not have caught up yet.
   const deadline = Date.now() + timeoutMs;
   let got;
   do {
     await sleep(pollIntervalMs);
     try {
-      got = await server.getTransaction(hash);
+      got = await submitServer.getTransaction(hash);
     } catch (err) {
       throw new InvokeError(`confirm poll failed for ${method}: ${err?.message ?? err}`, { stage: InvokeStage.CONFIRM, cause: err, details: { hash } });
     }

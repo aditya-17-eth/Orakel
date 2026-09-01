@@ -20,5 +20,5 @@ docs/*
 # Internal security review (kept local, not published)
 contracts/orakel-contracts/SECURITY_REVIEW.md
 
-# Indexer runtime checkpoint (local state, not source)
-bots/shared/.orakel-indexer-checkpoint.json
+# Indexer runtime checkpoint (local state, not source). One per network.
+bots/shared/.orakel-indexer-checkpoint*.json

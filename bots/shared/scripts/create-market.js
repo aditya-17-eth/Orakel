@@ -1,10 +1,12 @@
 // Create a single market on-chain from an already-pinned criteria CID.
 //
 // Use this when the criteria doc is pinned out-of-band (you hold the CID). Signs
-// with the admin 2-of-3 multisig (see ../market-admin.js) and is idempotent — a
-// market with the same question is skipped. Amounts are whole USDC.
+// with the admin key, plus ADMIN_COSIGNER_SECRET when the admin account is a
+// multisig (testnet is 2-of-3; mainnet is a single key, so the cosigner is
+// omitted). Idempotent — a market with the same question is skipped. Amounts are
+// whole USDC.
 //
-//   ADMIN_SECRET=S... ADMIN_COSIGNER_SECRET=S... node scripts/create-market.js \
+//   ADMIN_SECRET=S... [ADMIN_COSIGNER_SECRET=S...] node scripts/create-market.js \
 //     --question "Will XLM/USD be at or above \$0.20 at 2026-08-15 16:00:00 UTC?" \
 //     --category crypto_price \
 //     --lock 2026-08-14T16:00:00Z --resolve 2026-08-15T16:00:00Z \
@@ -72,11 +74,16 @@ async function main() {
   const initialLiquidity = usdcToStroops(a.liquidity ?? 1000);
 
   const admin = Keypair.fromSecret(requireEnv('ADMIN_SECRET'));
-  const cosigner = Keypair.fromSecret(requireEnv('ADMIN_COSIGNER_SECRET'));
+  // The testnet admin is a 2-of-3 multisig and needs a cosigner; the mainnet
+  // admin is a single key. Sign with whatever is configured.
+  const cosignerSecret = process.env.ADMIN_COSIGNER_SECRET;
+  const cosigner = cosignerSecret ? Keypair.fromSecret(cosignerSecret) : null;
+  const signers = cosigner ? [admin, cosigner] : [admin];
 
-  console.log(`network       = ${config.NETWORK_PASSPHRASE}`);
+  console.log(`network       = ${config.NETWORK} (${config.NETWORK_PASSPHRASE})`);
+  console.log(`contract      = ${config.CONTRACT_ID}`);
   console.log(`admin/creator = ${admin.publicKey()}`);
-  console.log(`cosigner      = ${cosigner.publicKey()}\n`);
+  console.log(`cosigner      = ${cosigner ? cosigner.publicKey() : '(none — signing single-sig)'}\n`);
   console.log(`▶ ${question}`);
   console.log(`  category=${category}  lock=${new Date(lockTime * 1000).toISOString()}  resolve=${new Date(resolveTime * 1000).toISOString()}`);
   console.log(`  criteria_ref = ${criteriaRef}`);
@@ -92,7 +99,7 @@ async function main() {
     question, category, criteriaRef,
     lockTime, resolveTime, disputeWindow,
     positionCap, bond, initialLiquidity,
-  }, [admin, cosigner]);
+  }, signers);
   console.log(`  ✓ created market id=${id}  tx=${hash}`);
 }
 
