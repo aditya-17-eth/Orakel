@@ -1,15 +1,16 @@
-import { config, CONTRACT_ID } from './config.js';
+import { CONTRACT_ID } from './config.js';
 import { getSupabaseAdmin } from './db.js';
 import { simulate } from './simulate.js';
 import { u64 } from './scval.js';
 import { asBigInt, field, validatePage } from './portfolio.js';
 
 const PINATA_GATEWAY = 'https://gateway.pinata.cloud/ipfs/';
-const TIMELINE_EVENTS = ['mkt_new', 'buy', 'sell', 'liq_add', 'liq_rem', 'propose', 'dispute', 'final', 'arb_res', 'claim', 'claim_lp'];
+const TIMELINE_EVENTS = ['mkt_new', 'buy', 'sell', 'liq_add', 'liq_rem', 'propose', 'evidence', 'dispute', 'final', 'arb_res', 'claim', 'claim_lp'];
 
 export function formatCriteriaLink(criteriaRef) {
   const value = String(criteriaRef ?? '').trim();
   if (!value) return null;
+  if (/^sha256:[a-f0-9]{64}$/.test(value)) return '/api/criteria/' + value.slice(7);
   if (/^https?:\/\//i.test(value)) return value;
   const cid = value.replace(/^ipfs:\/\//i, '').replace(/^\/+/, '').split('/').filter(Boolean).pop();
   return cid ? `${PINATA_GATEWAY}${encodeURIComponent(cid)}` : null;
@@ -30,7 +31,7 @@ export async function getResolutionTimeline({ marketId, cursor, limit = 100, sim
   let query = getSupabaseAdmin()
     .from('contract_events')
     .select('id,ledger,tx_hash,name,topics,data,ledger_closed_at')
-    .eq('contract_id', config.CONTRACT_ID)
+    .eq('contract_id', contractId)
     .in('name', TIMELINE_EVENTS)
     .contains('topics', [String(id)])
     .order('id', { ascending: true })

@@ -14,7 +14,7 @@
 
 import { simulate } from './simulate.js';
 import { sym, u64, vec } from './scval.js';
-import { REFLECTOR_CONTRACT } from './config.js';
+import { REFLECTOR_CONTRACT, CONTRACT_ID, NETWORK } from './config.js';
 
 export const REFLECTOR_RESOLUTION_SECONDS = 300;
 
@@ -26,6 +26,15 @@ export function otherAsset(symbol) {
 /** Floor a unix-seconds timestamp to Reflector's 5-minute sampling boundary. */
 export function roundToBoundary(unixSeconds, resolution = REFLECTOR_RESOLUTION_SECONDS) {
   return Math.floor(Number(unixSeconds) / resolution) * resolution;
+}
+
+/** Bind v1 rules to the actual oracle metadata, without assuming the default grid. */
+export async function feedFor(oracle) {
+  const [resolution, decimals] = await Promise.all([
+    simulate(oracle, 'resolution', []), simulate(oracle, 'decimals', []),
+  ]);
+  return { network: NETWORK, contract: CONTRACT_ID, oracle,
+    resolution: Number(resolution), decimals: Number(decimals) };
 }
 
 // Decimals are cached per oracle contract for the process lifetime — the crypto
@@ -57,11 +66,14 @@ export async function getSupportedAssets(contract = REFLECTOR_CONTRACT) {
  * Returns { price: bigint, decimals, sampledTimestamp, queriedTimestamp } or
  * null when the oracle has no record for that boundary.
  */
-export async function priceAt(symbol, unixSeconds, contract = REFLECTOR_CONTRACT) {
-  const queriedTimestamp = roundToBoundary(unixSeconds);
+export async function priceAt(symbol, unixSeconds, contract = REFLECTOR_CONTRACT, resolution = REFLECTOR_RESOLUTION_SECONDS) {
+  const queriedTimestamp = roundToBoundary(unixSeconds, resolution);
   const decimals = await getDecimals(contract);
   const data = await simulate(contract, 'price', [otherAsset(symbol), u64(queriedTimestamp)]);
   if (data == null) return null; // Option::None
+  if (Number(data.timestamp) !== queriedTimestamp || BigInt(data.price) <= 0n) {
+    throw new Error('Invalid Reflector observation at ' + queriedTimestamp);
+  }
   return {
     price: BigInt(data.price),
     decimals,

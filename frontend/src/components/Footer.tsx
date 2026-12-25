@@ -2,9 +2,10 @@ import Link from "next/link";
 import { LogoMark } from "./Logo";
 import { GithubIcon, XIcon } from "./icons";
 import { NETWORK_LABEL, CONTRACT_ID } from "@/lib/stellar";
+import { STELLAR_EXPERT_CONTRACT } from "@/lib/format";
 
 const REPO = "https://github.com/aditya-17-eth/Orakel";
-const CONTRACT_EXPLORER = `https://stellar.expert/explorer/testnet/contract/${CONTRACT_ID}`;
+const CONTRACT_EXPLORER = STELLAR_EXPERT_CONTRACT(CONTRACT_ID);
 
 function ColLink({ href, children }: { href: string; children: React.ReactNode }) {
   const external = href.startsWith("http");
@@ -24,29 +25,30 @@ function ColLink({ href, children }: { href: string; children: React.ReactNode }
 export function Footer() {
   return (
     <footer className="border-t border-border bg-background-deep">
-      <div className="mx-auto max-w-[1320px] px-4 pb-28 pt-12 sm:px-10 md:pb-12">
+      <div className="mx-auto max-w-[1320px] px-4 pb-28 pt-12 sm:px-10 lg:pb-12">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
             <div className="flex items-center gap-2.5">
-              <LogoMark size={22} className="text-foreground" />
-              <span className="text-[17px] font-semibold tracking-[-0.02em]">Orakel</span>
+              <LogoMark size={28} className="text-foreground" />
+              <span className="text-[17px] font-semibold tracking-[-0.02em]">Valantyr</span>
             </div>
             <p className="mt-3 max-w-[220px] text-sm leading-relaxed text-muted-fg">
-              Prediction markets with a challenge layer, settled on-chain.
+              Every outcome has a record.
             </p>
           </div>
 
           {/* Product */}
           <div className="flex flex-col gap-3">
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+            <div className="text-sm font-semibold">
               Product
             </div>
+            <ColLink href="/guide">Market guide</ColLink>
             <ColLink href="/markets">Markets</ColLink>
             <ColLink href="/portfolio">Portfolio</ColLink>
             <ColLink href="/leaderboard">Leaderboard</ColLink>
             <span className="flex items-center gap-2">
-              <ColLink href="/leverage">Leverage</ColLink>
+              <ColLink href="/leverage">Simulator</ColLink>
               <span className="rounded-full border border-border-strong px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-dim">
                 Preview
               </span>
@@ -55,7 +57,7 @@ export function Footer() {
 
           {/* Protocol */}
           <div className="flex flex-col gap-3">
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+            <div className="text-sm font-semibold">
               Protocol
             </div>
             <ColLink href="/whitepaper">Whitepaper</ColLink>
@@ -66,7 +68,7 @@ export function Footer() {
 
           {/* Community */}
           <div className="flex flex-col gap-3">
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+            <div className="text-sm font-semibold">
               Community
             </div>
             <a

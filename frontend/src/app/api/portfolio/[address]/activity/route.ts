@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
+import { readEventHistory } from "@/lib/event-history";
 import {
-  ContractEventRow,
-  eventWallet,
   eventMarketId,
-  asBig,
-  asBool,
-  usdc,
+  activityUnits,
   ACTIVITY_NAMES,
 } from "@/lib/events";
 
@@ -20,7 +17,7 @@ export interface ActivityItem {
   txHash: string | null;
   side: "yes" | "no" | null;
   amount: number | null; // USDC notional
-  shares: number | null;
+  shares: number | null; // Outcome shares on trades, LP units on removal.
 }
 
 export async function GET(
@@ -34,41 +31,15 @@ export async function GET(
     return NextResponse.json({ activity: [], configured: false });
   }
 
-  const { data, error } = await supabase
-    .from("contract_events")
-    .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
-    .eq("contract_id", CONTRACT_ID)
-    .in("name", [...ACTIVITY_NAMES])
-    .order("ledger", { ascending: false })
-    .limit(5000);
-
-  if (error) {
+  const rows = await readEventHistory(supabase, CONTRACT_ID, ACTIVITY_NAMES, { wallet: address });
+  if (!rows) {
     // Degrade gracefully so the activity feed shows a clean empty state on error.
     return NextResponse.json({ activity: [], configured: false });
   }
 
   const activity: ActivityItem[] = [];
-  for (const row of (data ?? []) as ContractEventRow[]) {
-    if (eventWallet(row) !== address) continue;
-    const d = (row.data as unknown[]) ?? [];
-
-    let side: ActivityItem["side"] = null;
-    let amount: number | null = null;
-    let shares: number | null = null;
-
-    if (row.name === "buy") {
-      side = asBool(d[0]) ? "yes" : "no";
-      amount = usdc(asBig(d[1]));
-      shares = usdc(asBig(d[2]));
-    } else if (row.name === "sell") {
-      side = asBool(d[0]) ? "yes" : "no";
-      shares = usdc(asBig(d[1]));
-      amount = usdc(asBig(d[2]));
-    } else {
-      // liq_add / liq_rem / claim / claim_lp — single scalar payload
-      amount = usdc(asBig(row.data));
-    }
-
+  for (const row of rows) {
+    const { side, amount, shares } = activityUnits(row.name, row.data);
     activity.push({
       name: row.name,
       marketId: eventMarketId(row),

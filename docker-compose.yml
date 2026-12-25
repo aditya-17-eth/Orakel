@@ -5,12 +5,12 @@ services:
     env_file:
       - .env
     environment:
-      INDEXER_CHECKPOINT_PATH: /app/data/indexer-checkpoint.json
+      INDEXER_CHECKPOINT_DIR: /app/data
     restart: unless-stopped
     volumes:
       - indexer-state:/app/data
     healthcheck:
-      test: ["CMD", "npm", "run", "status"]
+      test: ["CMD", "npm", "run", "status", "--", "--worker"]
       interval: 30s
       timeout: 10s
       retries: 3

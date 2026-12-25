@@ -37,7 +37,7 @@ const STORY = [
   {
     eyebrow: "04 · Settle on-chain",
     title: "The ruling becomes the payout.",
-    copy: "Arbiters resolve the dispute, winning shares redeem in USDC, and every transition remains linked to its transaction.",
+    copy: "Arbiters resolve the dispute, winning shares redeem for collateral, and every transition remains linked to its transaction.",
     tag: "Resolved",
     icon: Gavel,
   },
@@ -98,7 +98,7 @@ export function ScrollStory() {
           className="pointer-events-none absolute inset-0 opacity-70"
           style={{
             background:
-              "radial-gradient(circle at 18% 50%, rgba(123,116,255,0.14), transparent 31%), radial-gradient(circle at 84% 58%, rgba(53,217,138,0.08), transparent 25%)",
+              "radial-gradient(circle at 18% 50%, rgba(34,101,216,0.14), transparent 31%), radial-gradient(circle at 84% 58%, rgba(0,121,111,0.08), transparent 25%)",
           }}
         />
         <div className="relative mx-auto grid w-full max-w-[1320px] grid-rows-[42svh_1fr] gap-4 px-4 py-5 sm:px-10 md:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)] md:grid-rows-1 md:gap-16 md:py-10">
@@ -162,7 +162,7 @@ function SignalDial({
       />
 
       <div className="relative mx-auto aspect-square w-[min(72vw,270px)] shrink-0 sm:w-[330px] md:w-[380px] lg:w-[410px]">
-        <div className="absolute inset-0 rounded-full border border-border-strong bg-background/75 shadow-[0_0_90px_rgba(123,116,255,0.08)] backdrop-blur-xl" />
+        <div className="absolute inset-0 rounded-full border border-border-strong bg-background/75 shadow-[0_0_90px_rgba(34,101,216,0.08)] backdrop-blur-xl" />
         <div className="absolute inset-[8%] rounded-full border border-dashed border-border-strong" />
         <div className="absolute left-1/2 top-[10%] h-[80%] w-px -translate-x-1/2 bg-border" />
         <div className="absolute left-[10%] top-1/2 h-px w-[80%] -translate-y-1/2 bg-border" />
@@ -194,7 +194,7 @@ function SignalDial({
 
         <motion.div
           style={{ rotate: dialRotation }}
-          className="absolute left-1/2 top-1/2 h-[44%] w-1 -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-gradient-to-t from-primary/20 to-primary shadow-[0_0_28px_rgba(123,116,255,0.6)]"
+          className="absolute left-1/2 top-1/2 h-[44%] w-1 -translate-x-1/2 -translate-y-full origin-bottom rounded-full bg-gradient-to-t from-primary/20 to-primary shadow-[0_0_28px_rgba(34,101,216,0.6)]"
         >
           <span className="absolute -top-1 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full border-2 border-background bg-primary" />
         </motion.div>
@@ -219,7 +219,7 @@ function SignalDial({
       <div className="absolute right-0 top-1/2 hidden h-64 w-px -translate-y-1/2 bg-border md:block">
         <motion.span
           style={{ top: signalY }}
-          className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-[0_0_18px_rgba(123,116,255,0.8)]"
+          className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-[0_0_18px_rgba(34,101,216,0.8)]"
         />
       </div>
     </div>

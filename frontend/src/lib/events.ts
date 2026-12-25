@@ -32,6 +32,7 @@ export const LIFECYCLE_NAMES = [
   "liq_add",
   "liq_rem",
   "propose",
+  "evidence",
   "dispute",
   "final",
   "arb_res",
@@ -145,4 +146,79 @@ export function tradeToPoint(row: ContractEventRow): PricePoint | null {
 function clamp01(x: number): number {
   if (!Number.isFinite(x)) return 0.5;
   return Math.max(0, Math.min(1, x));
+}
+
+// liq_rem reports LP units burned. Any fee actually paid is a separate
+// token transfer, which a market-only event stream cannot reconstruct.
+export function activityUnits(name: string, data: unknown) {
+  const tuple = Array.isArray(data) ? data : [];
+  if (name === "buy" || name === "sell") {
+    const buying = name === "buy";
+    return {
+      side: asBool(tuple[0]) ? "yes" as const : "no" as const,
+      amount: usdc(asBig(tuple[buying ? 1 : 2])),
+      shares: usdc(asBig(tuple[buying ? 2 : 1])),
+    };
+  }
+  if (name === "liq_rem") return {side: null, amount: null, shares: usdc(asBig(data))};
+  const collateral = ["claim", "claim_lp", "liq_add"].includes(name);
+  return {side: null, amount: collateral ? usdc(asBig(data)) : null, shares: null};
+}
+
+export function indexedFlow(rows: { ts: number | null; name: string; amount: number | null }[]) {
+  let raw = 0n;
+  const points: { t: number; cum: number }[] = [];
+  for (const row of [...rows].reverse().sort((a,b) => (a.ts ?? 0) - (b.ts ?? 0))) {
+    if (row.ts == null || row.amount == null || row.name === "liq_rem") continue;
+    const sign = row.name === "buy" || row.name === "liq_add" ? -1n : 1n;
+    raw += sign * BigInt(Math.round(row.amount * USDC_SCALE));
+    points.push({t: row.ts, cum: usdc(raw)});
+  }
+  return points;
+}
+
+// The contract's spent counter enforces a cumulative buy cap. Sales never
+// decrease it. Estimate the remaining weighted-average cost per outcome only
+// when the index reconciles to both balances and lifetime spend.
+type BasisRow = {
+  name: string;
+  side: "yes" | "no" | null;
+  amount: number | null;
+  shares: number | null;
+};
+
+function rawUnits(value: number | null) {
+  if (value == null || value < 0) return null;
+  const scaled = Math.round(value * USDC_SCALE);
+  return Number.isSafeInteger(scaled) ? BigInt(scaled) : null;
+}
+
+export function estimateBasis(
+  position: { yes: bigint; no: bigint; spent: number },
+  newestFirst: BasisRow[],
+): number | null {
+  const book = { yes: {qty: 0n, cost: 0n}, no: {qty: 0n, cost: 0n} };
+  let spent = 0n;
+  for (const row of [...newestFirst].reverse()) {
+    // LP operations can credit one or both outcomes without a trade price.
+    if (row.name === "liq_add" || row.name === "liq_rem") return null;
+    if (row.name !== "buy" && row.name !== "sell") continue;
+    const qty = rawUnits(row.shares);
+    const value = rawUnits(row.amount);
+    if (!row.side || !qty || value == null) return null;
+    const side = book[row.side];
+    if (row.name === "buy") {
+      side.qty += qty;
+      side.cost += value;
+      spent += value;
+    } else {
+      if (qty > side.qty) return null;
+      const left = side.qty - qty;
+      side.cost = (side.cost * left + side.qty / 2n) / side.qty;
+      side.qty = left;
+    }
+  }
+  if (spent !== rawUnits(position.spent) ||
+      position.yes !== book.yes.qty || position.no !== book.no.qty) return null;
+  return usdc(book.yes.cost + book.no.cost);
 }

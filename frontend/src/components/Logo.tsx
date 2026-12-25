@@ -1,9 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Orakel "aperture" mark: an outer ring (foreground) with a solid violet
- * pupil. Taken verbatim from the brand designs (viewBox 0 0 100 100).
- */
+// Two market paths meet at the final settlement.
 export function LogoMark({
   size = 26,
   className,
@@ -15,22 +12,23 @@ export function LogoMark({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 100 100"
+      viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
       className={className}
     >
-      <circle cx="50" cy="50" r="40" stroke="currentColor" strokeWidth="8" />
-      <circle cx="50" cy="50" r="13" fill="var(--primary)" />
+      <path d="M3 8H18L33 38L26 53Z" fill="#102D38" />
+      <path d="M46 8H61L37 56H24L30 44Z" fill="#00796F" />
+      <path d="M45 8H61L54 22H38Z" fill="#2265D8" />
     </svg>
   );
 }
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center gap-[11px]", className)}>
-      <LogoMark size={24} className="text-foreground" />
-      <span className="text-[19px] font-semibold tracking-[-0.02em]">Orakel</span>
+    <span className={cn("flex items-center gap-2", className)}>
+      <LogoMark size={32} className="text-foreground" />
+      <span className="text-[19px] font-semibold tracking-[-0.02em]">Valantyr</span>
     </span>
   );
 }

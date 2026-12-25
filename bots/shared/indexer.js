@@ -1,61 +1,77 @@
+import { createHash } from 'node:crypto';
 import { CONTRACT_ID, config, validateIndexerConfig } from './config.js';
 import { createFileCheckpoint, pollEvents } from './events.js';
 import { ensureSchema, insertEvents } from './db.js';
+import { heartbeat, supervise } from './operations.js';
 
-// The high 32 bits of an event cursor's toid encode the ledger sequence.
-function cursorLedger(cursor) {
-  try { return Number(BigInt(String(cursor).split('-')[0]) >> 32n); } catch { return 0; }
+// The high 32 bits of the TOID are the ledger sequence. Include the event
+// ordinal when checking progress within a single ledger.
+function position(cursor) {
+  if (!/^\d+-\d+$/.test(cursor)) throw new Error('Malformed Stellar event cursor');
+  const [toid, ordinal] = cursor.split('-').map(BigInt);
+  if (ordinal > 0xffffffffn) throw new Error('Invalid Stellar event ordinal');
+  return (toid << 32n) + ordinal;
 }
 
-export async function runIndexer({ once = false } = {}) {
-  validateIndexerConfig();
-  await ensureSchema();
-  const checkpoint = createFileCheckpoint(config.INDEXER_CHECKPOINT_PATH);
-  let cursor = checkpoint.get();
-  let startLedger = Number(config.INDEXER_START_LEDGER ?? 1);
-  let eventsIndexed = 0;
+export function indexScope() {
+  // Do not reuse a local test database's cursor against an empty hosted project.
+  const sink = createHash('sha256').update(new URL(config.SUPABASE_URL).origin).digest('hex');
+  return config.NETWORK + ':' + CONTRACT_ID + ':' + sink;
+}
 
-  while (true) {
+// A returned page is committed only after the unique-key upsert succeeds.
+// Restarting between those operations may replay rows, but cannot skip them.
+export function indexPages({ checkpoint, startLedger, contract, schema = ensureSchema,
+  poll = pollEvents, insert = insertEvents, limit = 100 }) {
+  let ready = false, eventsIndexed = 0;
+  return async () => {
+    if (!ready) { await schema(); ready = true; }
+    const cursor = checkpoint.get();
+    const previous = cursor ? position(cursor) : null;
     let result;
-    try {
-      result = await pollEvents({ startLedger, cursor, limit: 100 });
-    } catch (error) {
-      const earliestLedger = !cursor && /startLedger must be within the ledger range:\s*(\d+)\s*-\s*\d+/.exec(error.message)?.[1];
-      if (!earliestLedger) throw error;
-      // Keep clear of the moving retention boundary. Testnet can advance while
-      // the retry is in flight, making its exact earliest ledger immediately
-      // invalid again.
-      startLedger = Number(earliestLedger) + 100;
-      console.warn(`[indexer] Requested start ledger is no longer retained; starting safely at ${startLedger}.`);
-      continue;
+    try { result = await poll({ startLedger, cursor, limit }); }
+    catch (error) {
+      if (/ledger range|before oldest|outside.*retention/i.test(error.message)) {
+        throw new Error('History unavailable. Restore missing ledgers before resuming. ' + error.message);
+      }
+      throw error;
     }
-    if (result.events.length) {
-      await insertEvents(result.events, CONTRACT_ID);
-      eventsIndexed += result.events.length;
-      console.info(`[indexer] Indexed ${result.events.length} event(s).`);
+    const { events } = result;
+    const latestLedger = Number(result.latestLedger);
+    if (!Number.isSafeInteger(latestLedger) || latestLedger < 1) throw new Error('Missing RPC latest ledger');
+    const last = events.at(-1)?.pagingToken;
+    const next = result.cursor || last;
+    const current = position(next);
+    const ledger = Number(current >> 64n);
+    if (ledger > latestLedger || (!cursor && ledger < startLedger) ||
+        (previous !== null && current < previous)) throw new Error('Invalid or regressing index cursor');
+    let prior = previous;
+    for (const event of events) {
+      const pos = position(event.pagingToken);
+      if ((prior !== null && pos <= prior) || pos > current ||
+          Number(pos >> 64n) !== event.ledger || (!cursor && event.ledger < startLedger) ||
+          event.contractId?.toString() !== contract) {
+        throw new Error('Out-of-order or foreign contract event');
+      }
+      prior = pos;
     }
-    const nextCursor = result.events.at(-1)?.pagingToken ?? result.cursor;
-    const latest = Number(result.latestLedger);
+    const more = ledger < latestLedger || events.length >= limit;
+    if (more && previous === current) throw new Error('Stalled index cursor before chain tip');
+    if (events.length) await insert(events, contract);
+    if (current !== previous) checkpoint.set(next);
+    eventsIndexed += events.length;
+    if (events.length) console.info('[indexer] Processed ' + events.length + ' event(s).');
+    return { cursor: next, latestLedger, ledger, eventsIndexed, more };
+  };
+}
 
-    // Advance the cursor even across empty windows. The Soroban RPC scans a
-    // bounded ledger window per call and returns an advancing cursor with zero
-    // events in the gaps between activity — stopping on the first empty window
-    // (the old behavior) stranded every event past the first gap. Keep paging
-    // until the cursor reaches the chain tip.
-    if (nextCursor && nextCursor !== cursor && cursorLedger(nextCursor) < latest) {
-      cursor = nextCursor;
-      checkpoint.set(cursor);
-      continue;
-    }
-
-    // Caught up to the tip — persist the tip cursor so the next run resumes here.
-    if (nextCursor && nextCursor !== cursor) {
-      cursor = nextCursor;
-      checkpoint.set(cursor);
-    }
-
-    if (once) return { cursor, latestLedger: result.latestLedger, eventsIndexed };
-
-    await new Promise((resolve) => setTimeout(resolve, Number(config.INDEXER_POLL_MS ?? 5000)));
-  }
+export async function runIndexer({ once = false, signal } = {}) {
+  validateIndexerConfig();
+  const scope = indexScope();
+  const path = config.INDEXER_CHECKPOINT_PATH;
+  const checkpoint = createFileCheckpoint(path, scope, { strict: true });
+  return supervise({ name: 'indexer', once, signal, interval: Number(config.INDEXER_POLL_MS),
+    status: heartbeat(path + '.health', scope),
+    step: indexPages({ checkpoint, startLedger: Number(config.INDEXER_START_LEDGER), contract: CONTRACT_ID }),
+  });
 }

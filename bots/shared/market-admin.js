@@ -1,8 +1,10 @@
 // Admin-side market creation.
 //
-// create_market is admin-gated and the admin is a 2-of-3 native multisig (master
-// + admin-signer-1 + admin-signer-2, thresholds 1/2/2), so a create needs TWO
-// signatures — mirroring scripts/admin-tx.sh. This builds/simulates/assembles the
+// create_market is admin-gated. On testnet the admin is a 2-of-3 native multisig
+// (master + admin-signer-1 + admin-signer-2, thresholds 1/2/2) so a create needs
+// TWO signatures — mirroring scripts/admin-tx.sh; on mainnet the admin is a single
+// key and one signature is enough. `signers` is therefore any-length: pass exactly
+// the keys that account's thresholds require. This builds/simulates/assembles the
 // call, applies all provided signatures, submits, and confirms by watching
 // market_count grow. Confirmation deliberately avoids getTransaction: some SDK
 // builds throw decoding this contract's result meta ("Bad union switch"), so we
@@ -10,7 +12,7 @@
 
 import { rpc } from '@stellar/stellar-sdk';
 import { buildInvokeTx, simulate } from './index.js';
-import { server, CONTRACT_ID } from './config.js';
+import { server, submitServer, CONTRACT_ID } from './config.js';
 import { addr, str, sym, u64, i128 } from './scval.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,7 +31,8 @@ export async function existingMarketId(question) {
 }
 
 /**
- * Create a market, signing with all `signers` (the admin 2-of-3 needs two).
+ * Create a market, signing with all `signers` (a 2-of-3 admin needs two, a
+ * single-key admin just one).
  * `p` fields: creator, question, category, criteriaRef, lockTime, resolveTime,
  * disputeWindow (s), positionCap, bond, initialLiquidity (all amounts in 7-decimal
  * stroops as bigint/number). Returns { id, hash }.
@@ -55,7 +58,7 @@ export async function createMarketMultisig(p, signers, { timeoutMs = 60000 } = {
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation reverted: ${sim.error}`);
   const prepared = rpc.assembleTransaction(raw, sim).build();
   for (const s of signers) prepared.sign(s);
-  const sent = await server.sendTransaction(prepared);
+  const sent = await submitServer.sendTransaction(prepared);
   if (sent.status === 'ERROR') throw new Error(`submit rejected: ${JSON.stringify(sent.errorResult ?? sent)}`);
 
   const deadline = Date.now() + timeoutMs;

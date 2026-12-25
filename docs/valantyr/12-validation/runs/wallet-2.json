@@ -1,0 +1,720 @@
+{
+  "protocol": 30,
+  "market": {
+    "id": 2,
+    "question": "Will BTC/USD be at or above $46500 at 2026-12-23 20:15:00 UTC?",
+    "category": "crypto_price",
+    "lock_time": 1798056840,
+    "resolve_time": 1798056900,
+    "dispute_window": 900,
+    "criteria_ref": "sha256:d2f2118b2d700804d0c0fe3426a8b114470cad8b5dfc2a1bb36a65341144df0a"
+  },
+  "feed": {
+    "network": "testnet",
+    "contract": "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+    "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "resolution": 300,
+    "decimals": 14
+  },
+  "before": {
+    "contract": "56001982",
+    "admin": "49817533524",
+    "trader": "50176464494",
+    "keeper": "49900000000",
+    "watcher": "50050000000"
+  },
+  "contract": "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+  "token": "CBORQKUZVGXANCLIIY23H2GXGO6ZFEHAEGQ7M3MJLB52LJLNKUAM2OZX",
+  "admin": "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5",
+  "trader": "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+  "keeper": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+  "wasm": "9d7afc4f0f7546c5756f735839b92e0d37b69775a47e72017be6315186f6426a",
+  "watcher": "GC62JWKEPSTQREJOXFXBOPHNNHXH5ML2UCE7S2NNKM27OR4NW4IW6BXL",
+  "tick": {
+    "price": "4703202796175384146",
+    "decimals": 14,
+    "sampledTimestamp": 1798056900,
+    "queriedTimestamp": 1798056900
+  },
+  "review": {
+    "hash": "de65c5560994bdcc790e3b766c07a016512d4c7a51aa2d7c65cd7d5994fab19d",
+    "integrity": true,
+    "expected": "YES",
+    "proposed": "YES",
+    "agrees": true,
+    "settled": null,
+    "tick": {
+      "price": "4703202796175384146",
+      "decimals": 14,
+      "sampledTimestamp": 1798056900,
+      "queriedTimestamp": 1798056900
+    },
+    "dispute": false,
+    "at": "2026-12-24T07:25:03.569Z"
+  },
+  "earlyRejection": {
+    "code": 14,
+    "at": "2026-12-24T07:25:08.706Z"
+  },
+  "steps": [
+    {
+      "label": "create",
+      "hash": "5fad4f793e95ab847c10eac964da2be11af2b5982a1829a1d9f18ee60babb1f0",
+      "role": "admin",
+      "method": "create_market",
+      "ledger": 6406492,
+      "closedAt": "2026-12-23T20:01:58.000Z",
+      "chargedStroops": "2182434",
+      "args": [
+        "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5",
+        "Will BTC/USD be at or above $46500 at 2026-12-23 20:15:00 UTC?",
+        "crypto_price",
+        "sha256:d2f2118b2d700804d0c0fe3426a8b114470cad8b5dfc2a1bb36a65341144df0a",
+        "1798056840",
+        "1798056900",
+        "900",
+        "2500000000",
+        "100000000",
+        "1000000000"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAAAAAAADWRjrygW4r1Sy34yUWp+V2mpqHnNc6QI0Fh488JxcW/AAAABIAAAABIg6+X+pCJqoRI//dJz/l/KaRZhXSyQ59enWEsMH6vNkAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAO5rKAA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAgAAAA8AAAAHbWt0X25ldwAAAAAFAAAAAAAAAAIAAAAKAAAAAAAAAAAAAAAAO5rKAA=="
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "1000000000",
+        "no_reserve": "1000000000",
+        "total_lp_shares": "1000000000",
+        "lp_fees_accrued": "0",
+        "collateral_locked": "1000000000",
+        "pool_payout_total": "0",
+        "traderLP": "0",
+        "adminLP": "999999000",
+        "position": {
+          "no": "0",
+          "spent": "0",
+          "yes": "0"
+        },
+        "balances": {
+          "contract": "1056001982",
+          "admin": "48817533524",
+          "trader": "50176464494",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "buy-yes",
+      "hash": "a9786484f666788834680a422c176e21bc74bce06c64a1fb464ad76cdbc11364",
+      "role": "trader",
+      "method": "buy",
+      "ledger": 6406502,
+      "closedAt": "2026-12-23T20:02:48.000Z",
+      "chargedStroops": "492322",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+        true,
+        "200000000",
+        "356280802"
+      ],
+      "quote": {
+        "output": "359879598",
+        "min": "356280802"
+      },
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAABIAAAABIg6+X+pCJqoRI//dJz/l/KaRZhXSyQ59enWEsMH6vNkAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAC+vCAA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAADYnV5AAAAAAUAAAAAAAAAAgAAABIAAAAAAAAAAEYzSB3rkjaClOXZHJfvboKGEyhSlsyH/aJB3l9gi7orAAAAEAAAAAEAAAADAAAAAAAAAAEAAAAKAAAAAAAAAAAAAAAAC+vCAAAAAAoAAAAAAAAAAAAAAAAVc1Ou"
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "836120402",
+        "no_reserve": "1196000000",
+        "total_lp_shares": "1000000000",
+        "lp_fees_accrued": "2000000",
+        "collateral_locked": "1196000000",
+        "pool_payout_total": "0",
+        "traderLP": "0",
+        "adminLP": "999999000",
+        "position": {
+          "no": "0",
+          "spent": "200000000",
+          "yes": "359879598"
+        },
+        "balances": {
+          "contract": "1256001982",
+          "admin": "48817533524",
+          "trader": "49976464494",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "buy-no",
+      "hash": "51fdff631b2140843b4675edebf7d2805cfdfabf75d98eb03d36b7982177e61b",
+      "role": "trader",
+      "method": "buy",
+      "ledger": 6406509,
+      "closedAt": "2026-12-23T20:03:23.000Z",
+      "chargedStroops": "12889",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+        false,
+        "100000000",
+        "221239447"
+      ],
+      "quote": {
+        "output": "223474189",
+        "min": "221239447"
+      },
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAABIAAAABIg6+X+pCJqoRI//dJz/l/KaRZhXSyQ59enWEsMH6vNkAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAABfXhAA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAADYnV5AAAAAAUAAAAAAAAAAgAAABIAAAAAAAAAAEYzSB3rkjaClOXZHJfvboKGEyhSlsyH/aJB3l9gi7orAAAAEAAAAAEAAAADAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAAABfXhAAAAAAoAAAAAAAAAAAAAAAANUfIN"
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "934120402",
+        "no_reserve": "1070525811",
+        "total_lp_shares": "1000000000",
+        "lp_fees_accrued": "3000000",
+        "collateral_locked": "1294000000",
+        "pool_payout_total": "0",
+        "traderLP": "0",
+        "adminLP": "999999000",
+        "position": {
+          "no": "223474189",
+          "spent": "300000000",
+          "yes": "359879598"
+        },
+        "balances": {
+          "contract": "1356001982",
+          "admin": "48817533524",
+          "trader": "49876464494",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "sell-yes",
+      "hash": "477474ff70c0acb819656bf83013b0f4e772f21daac8a07a68d2017b01091773",
+      "role": "trader",
+      "method": "sell",
+      "ledger": 6406516,
+      "closedAt": "2026-12-23T20:03:58.000Z",
+      "chargedStroops": "12528",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+        true,
+        "20000000",
+        "10313964"
+      ],
+      "quote": {
+        "output": "10418146",
+        "min": "10313964"
+      },
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAARjNIHeuSNoKU5dkcl+9ugoYTKFKWzIf9okHeX2CLuisAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAAJ734g==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAEc2VsbAAAAAUAAAAAAAAAAgAAABIAAAAAAAAAAEYzSB3rkjaClOXZHJfvboKGEyhSlsyH/aJB3l9gi7orAAAAEAAAAAEAAAADAAAAAAAAAAEAAAAKAAAAAAAAAAAAAAAAATEtAAAAAAoAAAAAAAAAAAAAAAAAnvfi"
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "943489642",
+        "no_reserve": "1059895051",
+        "total_lp_shares": "1000000000",
+        "lp_fees_accrued": "3106307",
+        "collateral_locked": "1283369240",
+        "pool_payout_total": "0",
+        "traderLP": "0",
+        "adminLP": "999999000",
+        "position": {
+          "no": "223474189",
+          "spent": "300000000",
+          "yes": "339879598"
+        },
+        "balances": {
+          "contract": "1345583836",
+          "admin": "48817533524",
+          "trader": "49886882640",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "add",
+      "hash": "a731996a9662005b598a48a1c8abc36fed4643a151f5f1fec6be1699311e9609",
+      "role": "trader",
+      "method": "add_liquidity",
+      "ledger": 6406526,
+      "closedAt": "2026-12-23T20:04:48.000Z",
+      "chargedStroops": "317692",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+        "50000000"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAABIAAAABIg6+X+pCJqoRI//dJz/l/KaRZhXSyQ59enWEsMH6vNkAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAAvrwgA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAHbGlxX2FkZAAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAAAoAAAAAAAAAAAAAAAAC+vCA"
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "987998277",
+        "no_reserve": "1109895051",
+        "total_lp_shares": "1047174481",
+        "lp_fees_accrued": "3106307",
+        "collateral_locked": "1333369240",
+        "pool_payout_total": "0",
+        "traderLP": "47174481",
+        "adminLP": "999999000",
+        "position": {
+          "no": "223474189",
+          "spent": "300000000",
+          "yes": "345370963"
+        },
+        "balances": {
+          "contract": "1395583836",
+          "admin": "48817533524",
+          "trader": "49836882640",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "remove",
+      "hash": "ce3f6abc8c266c23063879156ee343a9d8f320c6df8e02cadf84381195e6bc64",
+      "role": "trader",
+      "method": "remove_liquidity",
+      "ledger": 6406531,
+      "closedAt": "2026-12-23T20:05:13.000Z",
+      "chargedStroops": "12416",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+        "10000000"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAARjNIHeuSNoKU5dkcl+9ugoYTKFKWzIf9okHeX2CLuisAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAAABz3w==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAHbGlxX3JlbQAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAAAoAAAAAAAAAAAAAAAAAmJaA"
+      ],
+      "after": {
+        "state": 0,
+        "yes_reserve": "978563381",
+        "no_reserve": "1099296101",
+        "total_lp_shares": "1037174481",
+        "lp_fees_accrued": "3076644",
+        "collateral_locked": "1333369240",
+        "pool_payout_total": "0",
+        "traderLP": "37174481",
+        "adminLP": "999999000",
+        "position": {
+          "no": "234073139",
+          "spent": "300000000",
+          "yes": "354805859"
+        },
+        "balances": {
+          "contract": "1395554173",
+          "admin": "48817533524",
+          "trader": "49836912303",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "propose",
+      "hash": "8f7c6c82aec5914d299b8a9d0a0f4e8631e362c947840e50fa32267f696d75aa",
+      "role": "keeper",
+      "method": "propose",
+      "ledger": 6414685,
+      "closedAt": "2026-12-24T07:24:44.000Z",
+      "chargedStroops": "75979",
+      "args": [
+        "2",
+        "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+        0,
+        "de65c5560994bdcc790e3b766c07a016512d4c7a51aa2d7c65cd7d5994fab19d"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAAAAAAABmT/u/O6WYEl4PeEOEVP/J8RcvGGOssSr1YEtRMtgtXAAAABIAAAABIg6+X+pCJqoRI//dJz/l/KaRZhXSyQ59enWEsMH6vNkAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAABfXhAA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAHcHJvcG9zZQAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAABmT/u/O6WYEl4PeEOEVP/J8RcvGGOssSr1YEtRMtgtXAAAAAMAAAAA",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAgAAAA8AAAAIZXZpZGVuY2UAAAAFAAAAAAAAAAIAAAANAAAAIN5lxVYJlL3MeQ47dmwHoBZRLUx6UaotfGXNfVmU+rGd"
+      ],
+      "after": {
+        "state": 1,
+        "yes_reserve": "978563381",
+        "no_reserve": "1099296101",
+        "total_lp_shares": "1037174481",
+        "lp_fees_accrued": "3076644",
+        "collateral_locked": "1333369240",
+        "pool_payout_total": "0",
+        "traderLP": "37174481",
+        "adminLP": "999999000",
+        "position": {
+          "no": "234073139",
+          "spent": "300000000",
+          "yes": "354805859"
+        },
+        "balances": {
+          "contract": "1495554173",
+          "admin": "48817533524",
+          "trader": "49836912303",
+          "keeper": "49800000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "finalize",
+      "hash": "af2b72eba5c639110d7a4d8ac90117effeeaab7f0871cd3e5a4c18d384a0ab7c",
+      "role": "admin",
+      "method": "finalize",
+      "ledger": 6414868,
+      "closedAt": "2026-12-24T07:39:59.000Z",
+      "chargedStroops": "474798",
+      "args": [
+        "2"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAAZk/7vzulmBJeD3hDhFT/yfEXLxhjrLEq9WBLUTLYLVwAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAABfXhAA==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAgAAAA8AAAAFZmluYWwAAAAAAAAFAAAAAAAAAAIAAAADAAAAAA=="
+      ],
+      "after": {
+        "state": 3,
+        "yes_reserve": "0",
+        "no_reserve": "0",
+        "total_lp_shares": "1037174481",
+        "lp_fees_accrued": "0",
+        "collateral_locked": "1336445884",
+        "pool_payout_total": "981640025",
+        "traderLP": "37174481",
+        "adminLP": "999999000",
+        "position": {
+          "no": "234073139",
+          "spent": "300000000",
+          "yes": "354805859"
+        },
+        "balances": {
+          "contract": "1395554173",
+          "admin": "48817533524",
+          "trader": "49836912303",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "claim",
+      "hash": "1a2360ce3176f1b6ecba441a82576acc1429748246251fd04378dd2bab2b32af",
+      "role": "trader",
+      "method": "claim",
+      "ledger": 6414875,
+      "closedAt": "2026-12-24T07:40:34.000Z",
+      "chargedStroops": "10726",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAARjNIHeuSNoKU5dkcl+9ugoYTKFKWzIf9okHeX2CLuisAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAFSXoYw==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAFY2xhaW0AAAAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAAAoAAAAAAAAAAAAAAAAVJehj"
+      ],
+      "after": {
+        "state": 3,
+        "yes_reserve": "0",
+        "no_reserve": "0",
+        "total_lp_shares": "1037174481",
+        "lp_fees_accrued": "0",
+        "collateral_locked": "981640025",
+        "pool_payout_total": "981640025",
+        "traderLP": "37174481",
+        "adminLP": "999999000",
+        "position": {
+          "no": "0",
+          "spent": "300000000",
+          "yes": "0"
+        },
+        "balances": {
+          "contract": "1040748314",
+          "admin": "48817533524",
+          "trader": "50191718162",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "claim-lp",
+      "hash": "fdb3bfde8daedfb55692f9468ec3c07f8bfec3db0efb2aa1990309d97b304b17",
+      "role": "trader",
+      "method": "claim_lp",
+      "ledger": 6414881,
+      "closedAt": "2026-12-24T07:41:04.000Z",
+      "chargedStroops": "10681",
+      "args": [
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAARjNIHeuSNoKU5dkcl+9ugoYTKFKWzIf9okHeX2CLuisAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAAhjdiw==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAIY2xhaW1fbHAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAABGM0gd65I2gpTl2RyX726ChhMoUpbMh/2iQd5fYIu6KwAAAAoAAAAAAAAAAAAAAAACGN2L"
+      ],
+      "after": {
+        "state": 3,
+        "yes_reserve": "0",
+        "no_reserve": "0",
+        "total_lp_shares": "1000000000",
+        "lp_fees_accrued": "0",
+        "collateral_locked": "946456014",
+        "pool_payout_total": "946456014",
+        "traderLP": "0",
+        "adminLP": "999999000",
+        "position": {
+          "no": "0",
+          "spent": "300000000",
+          "yes": "0"
+        },
+        "balances": {
+          "contract": "1005564303",
+          "admin": "48817533524",
+          "trader": "50226902173",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    },
+    {
+      "label": "admin-lp",
+      "hash": "e68fc99fc0a0ce3c60b29949249bea2af85a8da0228128e4f554619673f3712f",
+      "role": "admin",
+      "method": "claim_lp",
+      "ledger": 6414888,
+      "closedAt": "2026-12-24T07:41:39.000Z",
+      "chargedStroops": "10681",
+      "args": [
+        "2",
+        "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5"
+      ],
+      "events": [
+        "AAAAAAAAAAFdGCqZqa4GiWhGNbPo1zO9kpDgIaH2bYlYe6WlbVUAzQAAAAEAAAAAAAAABAAAAA8AAAAIdHJhbnNmZXIAAAASAAAAASIOvl/qQiaqESP/3Sc/5fymkWYV0skOfXp1hLDB+rzZAAAAEgAAAAAAAAAA1kY68oFuK9Ust+MlFqfldpqah5zXOkCNBYePPCcXFvwAAAAOAAAAPVZVU0Q6R0I0S043TFI1M1lYWFc2M1VORVhESlc0NzUyTFZURVpISVVXWllMVEhGWVFXNUE0VFpXUjJESloAAAAAAAAKAAAAAAAAAAAAAAAAOGnCGw==",
+        "AAAAAAAAAAEiDr5f6kImqhEj/90nP+X8ppFmFdLJDn16dYSwwfq82QAAAAEAAAAAAAAAAwAAAA8AAAAIY2xhaW1fbHAAAAAFAAAAAAAAAAIAAAASAAAAAAAAAADWRjrygW4r1Sy34yUWp+V2mpqHnNc6QI0Fh488JxcW/AAAAAoAAAAAAAAAAAAAAAA4acIb"
+      ],
+      "after": {
+        "state": 3,
+        "yes_reserve": "0",
+        "no_reserve": "0",
+        "total_lp_shares": "1000",
+        "lp_fees_accrued": "0",
+        "collateral_locked": "947",
+        "pool_payout_total": "947",
+        "traderLP": "0",
+        "adminLP": "0",
+        "position": {
+          "no": "0",
+          "spent": "300000000",
+          "yes": "0"
+        },
+        "balances": {
+          "contract": "59109236",
+          "admin": "49763988591",
+          "trader": "50226902173",
+          "keeper": "49900000000",
+          "watcher": "50050000000"
+        }
+      }
+    }
+  ],
+  "events": [
+    {
+      "event_id": "0027515673622196224-0000000001",
+      "tx_hash": "5fad4f793e95ab847c10eac964da2be11af2b5982a1829a1d9f18ee60babb1f0",
+      "name": "mkt_new",
+      "topics": [
+        "mkt_new",
+        "2"
+      ],
+      "data": "1000000000",
+      "ledger": 6406492
+    },
+    {
+      "event_id": "0027515716571795456-0000000001",
+      "tx_hash": "a9786484f666788834680a422c176e21bc74bce06c64a1fb464ad76cdbc11364",
+      "name": "buy",
+      "topics": [
+        "buy",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": [
+        true,
+        "200000000",
+        "359879598"
+      ],
+      "ledger": 6406502
+    },
+    {
+      "event_id": "0027515746636664832-0000000001",
+      "tx_hash": "51fdff631b2140843b4675edebf7d2805cfdfabf75d98eb03d36b7982177e61b",
+      "name": "buy",
+      "topics": [
+        "buy",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": [
+        false,
+        "100000000",
+        "223474189"
+      ],
+      "ledger": 6406509
+    },
+    {
+      "event_id": "0027515776701407232-0000000001",
+      "tx_hash": "477474ff70c0acb819656bf83013b0f4e772f21daac8a07a68d2017b01091773",
+      "name": "sell",
+      "topics": [
+        "sell",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": [
+        true,
+        "20000000",
+        "10418146"
+      ],
+      "ledger": 6406516
+    },
+    {
+      "event_id": "0027515819651100672-0000000001",
+      "tx_hash": "a731996a9662005b598a48a1c8abc36fed4643a151f5f1fec6be1699311e9609",
+      "name": "liq_add",
+      "topics": [
+        "liq_add",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": "50000000",
+      "ledger": 6406526
+    },
+    {
+      "event_id": "0027515841125879808-0000000001",
+      "tx_hash": "ce3f6abc8c266c23063879156ee343a9d8f320c6df8e02cadf84381195e6bc64",
+      "name": "liq_rem",
+      "topics": [
+        "liq_rem",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": "10000000",
+      "ledger": 6406531
+    },
+    {
+      "event_id": "0027550862289506304-0000000001",
+      "tx_hash": "8f7c6c82aec5914d299b8a9d0a0f4e8631e362c947840e50fa32267f696d75aa",
+      "name": "propose",
+      "topics": [
+        "propose",
+        "2",
+        "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE"
+      ],
+      "data": 0,
+      "ledger": 6414685
+    },
+    {
+      "event_id": "0027550862289506304-0000000002",
+      "tx_hash": "8f7c6c82aec5914d299b8a9d0a0f4e8631e362c947840e50fa32267f696d75aa",
+      "name": "evidence",
+      "topics": [
+        "evidence",
+        "2"
+      ],
+      "data": "de65c5560994bdcc790e3b766c07a016512d4c7a51aa2d7c65cd7d5994fab19d",
+      "ledger": 6414685
+    },
+    {
+      "event_id": "0027551648268218368-0000000001",
+      "tx_hash": "af2b72eba5c639110d7a4d8ac90117effeeaab7f0871cd3e5a4c18d384a0ab7c",
+      "name": "final",
+      "topics": [
+        "final",
+        "2"
+      ],
+      "data": 0,
+      "ledger": 6414868
+    },
+    {
+      "event_id": "0027551678332981248-0000000001",
+      "tx_hash": "1a2360ce3176f1b6ecba441a82576acc1429748246251fd04378dd2bab2b32af",
+      "name": "claim",
+      "topics": [
+        "claim",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": "354805859",
+      "ledger": 6414875
+    },
+    {
+      "event_id": "0027551704102838272-0000000001",
+      "tx_hash": "fdb3bfde8daedfb55692f9468ec3c07f8bfec3db0efb2aa1990309d97b304b17",
+      "name": "claim_lp",
+      "topics": [
+        "claim_lp",
+        "2",
+        "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK"
+      ],
+      "data": "35184011",
+      "ledger": 6414881
+    },
+    {
+      "event_id": "0027551734167707648-0000000001",
+      "tx_hash": "e68fc99fc0a0ce3c60b29949249bea2af85a8da0228128e4f554619673f3712f",
+      "name": "claim_lp",
+      "topics": [
+        "claim_lp",
+        "2",
+        "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5"
+      ],
+      "data": "946455067",
+      "ledger": 6414888
+    }
+  ],
+  "receipt": {
+    "market_id": "2",
+    "proposed_outcome": 0,
+    "final_outcome": 0,
+    "evidence_hash": "de65c5560994bdcc790e3b766c07a016512d4c7a51aa2d7c65cd7d5994fab19d",
+    "proposer": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+    "disputer": null,
+    "arbiter": null,
+    "proposal_time": "1798097084",
+    "resolved_at": "1798097999",
+    "resolution_ledger": 6414868,
+    "initial_pool_payout": "981640025",
+    "bond": "100000000"
+  },
+  "duplicateRejections": [
+    {
+      "role": "trader",
+      "method": "claim",
+      "code": 19
+    },
+    {
+      "role": "trader",
+      "method": "claim_lp",
+      "code": 19
+    },
+    {
+      "role": "admin",
+      "method": "claim_lp",
+      "code": 19
+    }
+  ]
+}

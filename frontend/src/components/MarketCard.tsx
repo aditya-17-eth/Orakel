@@ -2,43 +2,32 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { ParsedMarket, MarketState, Outcome } from "@/lib/types";
-import { yesPriceBps } from "@/lib/contract";
+import { ParsedMarket, MarketState } from "@/lib/types";
+import { displayYesFraction } from "@/lib/contract";
 import { cents, shortDate } from "@/lib/format";
-import { CategoryChip, StatusBadge, SplitBar } from "@/components/market/primitives";
+import { CategoryChip, StatusBadge, SplitBar, OutcomePill } from "@/components/market/primitives";
 
-// Preview price for the card. Open markets show the live AMM price. Resolved
-// markets can't (resolve_market zeroes both reserves → a misleading flat 50/50),
-// so show the settled outcome as a near-certain 99/1 — the winning side visually
-// dominant while keeping a 1% sliver of the losing color so the bar reads as a
-// decided market, not an empty pool. Void stays an even 50/50 (pays both sides).
-function previewYesFraction(market: ParsedMarket): number {
-  if (market.state === MarketState.Resolved) {
-    if (market.outcome === Outcome.Yes) return 0.99;
-    if (market.outcome === Outcome.No) return 0.01;
-    return 0.5; // Void
-  }
-  return yesPriceBps(market) / 10000;
-}
-
-export function MarketCard({ market }: { market: ParsedMarket }) {
-  const yes = previewYesFraction(market);
+export function MarketCard({ market, locked }: { market: ParsedMarket; locked?: boolean }) {
+  const yes = displayYesFraction(market);
+  const corrected = market.state === MarketState.Resolved && market.proposedOutcome != null &&
+    market.proposedOutcome !== market.outcome;
   const showStatus = market.state !== MarketState.Open;
 
   return (
     <Link
       href={`/market/${market.id}`}
-      className="group relative flex h-full min-h-[210px] flex-col overflow-hidden rounded-2xl border border-border bg-surface p-4 transition-[border-color,transform,box-shadow] hover:-translate-y-1 hover:border-primary/45 hover:shadow-[0_18px_55px_rgba(0,0,0,0.24)] focus-visible:ring-2 focus-visible:ring-primary sm:p-5"
+      className="group relative flex h-full min-h-[222px] flex-col overflow-hidden rounded-2xl border border-border bg-surface p-4 transition-[border-color,transform,box-shadow] hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_18px_55px_rgba(16,45,56,0.07)] focus-visible:ring-2 focus-visible:ring-primary sm:p-5"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-primary/0 blur-3xl transition-colors duration-300 group-hover:bg-primary/10"
       />
-      <div className="relative mb-3 flex items-center gap-2">
+      <div className="relative mb-4 flex flex-wrap items-center gap-2">
+        <span className="font-mono text-xs text-muted-fg">#{market.id}</span>
         <CategoryChip category={market.category} />
         {showStatus ? (
           <StatusBadge state={market.state} />
-        ) : (
+        ) : locked ? <span className="text-xs text-warning">Locked</span> : (
           <span className="font-mono text-[10px] text-dim">
             Closes {shortDate(market.lockTime)}
           </span>
@@ -49,20 +38,35 @@ export function MarketCard({ market }: { market: ParsedMarket }) {
         />
       </div>
 
-      <div className="relative mb-4 line-clamp-3 min-h-[3.9em] text-base font-semibold leading-snug tracking-[-0.015em] text-pretty">
+      <div className="relative mb-4 line-clamp-3 text-xl [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.015em] text-pretty">
         {market.question}
       </div>
 
+      {market.state === MarketState.Resolved && market.outcome != null ? (
+        <div className="mt-auto border-t pt-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3 text-sm">
+            {market.proposedOutcome != null && <>Proposed <OutcomePill outcome={market.proposedOutcome}/><span aria-hidden="true" className="text-muted-fg">→</span></>}
+            Final <OutcomePill outcome={market.outcome}/>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+            <span className={corrected ? "text-warning" : "text-muted-fg"}>
+              {corrected ? "Proposal overturned" : market.disputer ? "Proposal upheld" : "Uncontested"}
+            </span>
+            <span className="text-primary group-hover:underline">View settlement</span>
+          </div>
+        </div>
+      ) : <>
       <SplitBar yes={yes} className="relative mb-3" />
 
       <div className="relative mt-auto flex gap-2">
-        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-yes/10 bg-[color:var(--yes)]/10 py-2.5 text-center font-mono text-xs font-semibold text-yes transition-colors group-hover:border-yes/20">
+        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-yes/10 bg-[color:var(--yes)]/10 py-2.5 text-center font-mono text-sm font-semibold text-yes transition-colors group-hover:border-yes/20">
           Yes · {cents(yes)}
         </div>
-        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-no/10 bg-[color:var(--no)]/10 py-2.5 text-center font-mono text-xs font-semibold text-no transition-colors group-hover:border-no/20">
+        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-no/10 bg-[color:var(--no)]/10 py-2.5 text-center font-mono text-sm font-semibold text-no transition-colors group-hover:border-no/20">
           No · {cents(1 - yes)}
         </div>
       </div>
+      </>}
     </Link>
   );
 }

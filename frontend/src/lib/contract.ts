@@ -1,6 +1,16 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { rpc, config, CONTRACT_ID, USDC_SAC, stroopToUSDC } from "./stellar";
-import { Market, MarketState, Outcome, ParsedMarket, Position, ParsedPosition } from "./types";
+import { minimumOutput, positionPayout } from "./trade-quote";
+import { evidenceDigest, matchesReceipt } from "./evidence";
+import {
+  rpc,
+  submitRpc,
+  config,
+  CONTRACT_ID,
+  USDC_SAC,
+  stroopToUSDC,
+  DEFAULT_SLIPPAGE_BPS,
+} from "./stellar";
+import { Market, MarketState, Outcome, ParsedMarket, Position, ParsedPosition, ResolutionReceipt } from "./types";
 
 // Throwaway source for read-only simulations (never signed/submitted).
 const READ_SOURCE_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -33,24 +43,37 @@ export async function getUsdcBalance(address: string): Promise<number | null> {
 
 // --- Read helpers ---
 
-export async function getMarket(id: number): Promise<ParsedMarket | null> {
+export async function getMarket(id: number, includeReceipt = false): Promise<ParsedMarket | null> {
   try {
-    const ledgerKey = StellarSdk.xdr.LedgerKey.contractData(
+    const keyFor = (name: "Market" | "Receipt") => StellarSdk.xdr.LedgerKey.contractData(
       new StellarSdk.xdr.LedgerKeyContractData({
         contract: new StellarSdk.Address(CONTRACT_ID).toScAddress(),
         key: StellarSdk.xdr.ScVal.scvVec([
-          StellarSdk.xdr.ScVal.scvSymbol("Market"),
+          StellarSdk.xdr.ScVal.scvSymbol(name),
           StellarSdk.nativeToScVal(id, { type: "u64" }),
         ]),
         durability: StellarSdk.xdr.ContractDataDurability.persistent(),
       })
     );
 
-    const entries = await rpc.getLedgerEntries(ledgerKey);
-    if (!entries.entries.length) return null;
-
-    const raw = StellarSdk.scValToNative(entries.entries[0].val.contractData().val()) as Market;
-    return parseMarket(raw);
+    // Read the two keys at a common ledger height. Earlier contracts only
+    // have Market, and RPC response order is not a key association.
+    const keys = [keyFor("Market")];
+    if (includeReceipt) keys.push(keyFor("Receipt"));
+    const { entries } = await rpc.getLedgerEntries(...keys);
+    const value = (key: StellarSdk.xdr.LedgerKey) => {
+      const entry = entries.find(e => e.key.toXDR("base64") === key.toXDR("base64"));
+      return entry && StellarSdk.scValToNative(entry.val.contractData().val());
+    };
+    const raw = value(keys[0]) as Market | undefined;
+    if (!raw) return null;
+    const market = parseMarket(raw);
+    if (includeReceipt && raw.state === MarketState.Resolved) {
+      const receipt = value(keys[1]) as ResolutionReceipt | undefined;
+      if (receipt && matchesReceipt(raw, receipt)) market.receipt = receipt;
+      else if (receipt) market.receiptMismatch = true;
+    }
+    return market;
   } catch {
     return null;
   }
@@ -62,7 +85,7 @@ export async function getMarket(id: number): Promise<ParsedMarket | null> {
 // all-zero account with a synthetic sequence (matches bots/shared/simulate.js).
 const READ_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
-export async function getMarketCount(): Promise<number> {
+export async function getMarketCount(strict = false): Promise<number> {
   try {
     const contract = new StellarSdk.Contract(CONTRACT_ID);
     // Read-only call: use a throwaway source (never signed/submitted).
@@ -75,17 +98,22 @@ export async function getMarketCount(): Promise<number> {
       .build();
 
     const sim = await rpc.simulateTransaction(tx);
-    if (StellarSdk.rpc.Api.isSimulationError(sim)) return 0;
-    if (!sim.result?.retval) return 0;
-    return Number(StellarSdk.scValToNative(sim.result.retval));
-  } catch {
+    if (StellarSdk.rpc.Api.isSimulationError(sim) || !sim.result?.retval) {
+      throw new Error("Market count unavailable");
+    }
+    const count = Number(StellarSdk.scValToNative(sim.result.retval));
+    if (!Number.isSafeInteger(count) || count < 0) throw new Error("Invalid market count");
+    return count;
+  } catch (error) {
+    if (strict) throw error;
     return 0;
   }
 }
 
 export async function getUserPosition(
   marketId: number,
-  address: string
+  address: string,
+  strict = false
 ): Promise<ParsedPosition | null> {
   try {
     const ledgerKey = StellarSdk.xdr.LedgerKey.contractData(
@@ -105,11 +133,13 @@ export async function getUserPosition(
 
     const raw = StellarSdk.scValToNative(entries.entries[0].val.contractData().val()) as Position;
     return {
+      raw: { yes: raw.yes, no: raw.no },
       yes: stroopToUSDC(raw.yes),
       no: stroopToUSDC(raw.no),
       spent: stroopToUSDC(raw.spent),
     };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   }
 }
@@ -117,7 +147,7 @@ export async function getUserPosition(
 export async function getUserLpShares(
   marketId: number,
   address: string
-): Promise<number> {
+): Promise<bigint | null> {
   try {
     const ledgerKey = StellarSdk.xdr.LedgerKey.contractData(
       new StellarSdk.xdr.LedgerKeyContractData({
@@ -132,12 +162,12 @@ export async function getUserLpShares(
     );
 
     const entries = await rpc.getLedgerEntries(ledgerKey);
-    if (!entries.entries.length) return 0;
+    if (!entries.entries.length) return 0n;
 
     const raw = StellarSdk.scValToNative(entries.entries[0].val.contractData().val()) as bigint;
-    return Number(raw);
+    return raw;
   } catch {
-    return 0;
+    return null;
   }
 }
 
@@ -151,74 +181,123 @@ export async function getUserLpShares(
 //   add_liquidity(env, market_id: u64, from: Address, amount: i128)
 //   remove_liquidity(env, market_id: u64, from: Address, lp_amount: i128)
 
+/**
+ * Thrown when a trade's slippage guard cannot be derived. We fail closed —
+ * submitting with a zero floor would fill at any price, which is the exact
+ * exposure the guard exists to prevent.
+ */
+export class NoQuoteError extends Error {
+  constructor() {
+    super("Simulation returned no quote, so no slippage guard could be set.");
+    this.name = "NoQuoteError";
+  }
+}
+
+/**
+ * Build a `buy`/`sell` transaction with a real on-chain slippage guard.
+ *
+ * The pool's price is a closed-form function of its reserves, so the only
+ * trustworthy quote is the contract's own. Pass 1 simulates with a zero floor
+ * purely to read the returned amount; pass 2 rebuilds the identical call with
+ * `quote × (1 − tolerance)` as `min_shares_out` / `min_amount_out`. If the
+ * price moves further than the tolerance between simulation and execution, the
+ * contract reverts the trade instead of filling it at any price.
+ *
+ * Each pass loads the account afresh: `TransactionBuilder` consumes the
+ * sequence number, so reusing the pass-1 `Account` would build pass 2 one
+ * sequence too high and the submission would fail.
+ */
+export async function prepareTrade(
+  method: "buy" | "sell",
+  sourceAddress: string,
+  marketId: number,
+  amountIn: bigint,
+  isYes: boolean,
+  slippageBps: number = DEFAULT_SLIPPAGE_BPS
+) {
+
+  const build = async (minOut: bigint) => {
+    const account = await rpc.getAccount(sourceAddress);
+    const contract = new StellarSdk.Contract(CONTRACT_ID);
+    return new StellarSdk.TransactionBuilder(account, {
+      fee: StellarSdk.BASE_FEE,
+      networkPassphrase: config.networkPassphrase,
+    })
+      .addOperation(
+        contract.call(
+          method,
+          StellarSdk.nativeToScVal(marketId, { type: "u64" }),   // market_id first
+          new StellarSdk.Address(sourceAddress).toScVal(),         // from
+          StellarSdk.xdr.ScVal.scvBool(isYes),                    // buy_yes / sell_yes
+          StellarSdk.nativeToScVal(amountIn, { type: "i128" }),   // amount_in / shares_in
+          StellarSdk.nativeToScVal(minOut, { type: "i128" })      // min_*_out
+        )
+      )
+      .setTimeout(180)
+      .build();
+  };
+
+  const simulateOrThrow = async (tx: StellarSdk.Transaction) => {
+    const sim = await rpc.simulateTransaction(tx);
+    if (StellarSdk.rpc.Api.isSimulationError(sim)) {
+      throw new Error(`Simulation failed: ${sim.error}`);
+    }
+    return sim;
+  };
+
+  // Pass 1 — quote the trade. Both entrypoints return an i128 (shares out for
+  // buy, collateral out for sell).
+  const quoteSim = await simulateOrThrow(await build(0n));
+  const retval = quoteSim.result?.retval;
+  const quoted = retval
+    ? (StellarSdk.scValToNative(retval) as unknown)
+    : undefined;
+  if (typeof quoted !== "bigint" || quoted <= 0n) throw new NoQuoteError();
+
+  // Pass 2 — the same call, now floored.
+  const minOut = minimumOutput(quoted, slippageBps);
+  const guarded = await build(minOut);
+  const sim = await simulateOrThrow(guarded);
+  return { quoted, minOut, xdr: StellarSdk.rpc.assembleTransaction(guarded, sim).build().toXDR(),
+    validUntil: Date.now() + 45000 };
+}
+
+async function buildGuardedTradeTx(...args: Parameters<typeof prepareTrade>): Promise<string> {
+  return (await prepareTrade(...args)).xdr;
+}
+
 export async function buildBuyTx(
   sourceAddress: string,
   marketId: number,
   collateralIn: bigint,
-  minSharesOut: bigint,
-  buyYes: boolean
+  buyYes: boolean,
+  slippageBps: number = DEFAULT_SLIPPAGE_BPS
 ): Promise<string> {
-  const account = await rpc.getAccount(sourceAddress);
-  const contract = new StellarSdk.Contract(CONTRACT_ID);
-
-  const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: StellarSdk.BASE_FEE,
-    networkPassphrase: config.networkPassphrase,
-  })
-    .addOperation(
-      contract.call(
-        "buy",
-        StellarSdk.nativeToScVal(marketId, { type: "u64" }),      // market_id first
-        new StellarSdk.Address(sourceAddress).toScVal(),            // from
-        StellarSdk.xdr.ScVal.scvBool(buyYes),                      // buy_yes: bool
-        StellarSdk.nativeToScVal(collateralIn, { type: "i128" }),  // amount_in
-        StellarSdk.nativeToScVal(minSharesOut, { type: "i128" })   // min_shares_out
-      )
-    )
-    .setTimeout(180)
-    .build();
-
-  const sim = await rpc.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-    throw new Error(`Simulation failed: ${sim.error}`);
-  }
-
-  return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
+  return buildGuardedTradeTx(
+    "buy",
+    sourceAddress,
+    marketId,
+    collateralIn,
+    buyYes,
+    slippageBps
+  );
 }
 
 export async function buildSellTx(
   sourceAddress: string,
   marketId: number,
   sharesIn: bigint,
-  minCollateralOut: bigint,
-  sellYes: boolean
+  sellYes: boolean,
+  slippageBps: number = DEFAULT_SLIPPAGE_BPS
 ): Promise<string> {
-  const account = await rpc.getAccount(sourceAddress);
-  const contract = new StellarSdk.Contract(CONTRACT_ID);
-
-  const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: StellarSdk.BASE_FEE,
-    networkPassphrase: config.networkPassphrase,
-  })
-    .addOperation(
-      contract.call(
-        "sell",
-        StellarSdk.nativeToScVal(marketId, { type: "u64" }),           // market_id first
-        new StellarSdk.Address(sourceAddress).toScVal(),                 // from
-        StellarSdk.xdr.ScVal.scvBool(sellYes),                          // sell_yes: bool
-        StellarSdk.nativeToScVal(sharesIn, { type: "i128" }),           // shares_in
-        StellarSdk.nativeToScVal(minCollateralOut, { type: "i128" })    // min_amount_out
-      )
-    )
-    .setTimeout(180)
-    .build();
-
-  const sim = await rpc.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) {
-    throw new Error(`Simulation failed: ${sim.error}`);
-  }
-
-  return StellarSdk.rpc.assembleTransaction(tx, sim).build().toXDR();
+  return buildGuardedTradeTx(
+    "sell",
+    sourceAddress,
+    marketId,
+    sharesIn,
+    sellYes,
+    slippageBps
+  );
 }
 
 export async function buildClaimTx(
@@ -404,7 +483,9 @@ export async function submitSignedTx(signedXdr: string): Promise<{ hash: string 
     config.networkPassphrase
   ) as StellarSdk.Transaction;
 
-  const response = await rpc.sendTransaction(tx);
+  // Submit on the write RPC (same node as `rpc` unless the network splits them),
+  // and poll it too — it is guaranteed to know the tx it just accepted.
+  const response = await submitRpc.sendTransaction(tx);
   if (response.status === "ERROR") {
     throw new Error(`Transaction failed: ${response.errorResult}`);
   }
@@ -413,13 +494,13 @@ export async function submitSignedTx(signedXdr: string): Promise<{ hash: string 
   const POLL_INTERVAL_MS = 1_000;
   const deadline = Date.now() + MAX_POLL_MS;
 
-  let getResponse = await rpc.getTransaction(response.hash);
+  let getResponse = await submitRpc.getTransaction(response.hash);
   while (getResponse.status === "NOT_FOUND") {
     if (Date.now() > deadline) {
       throw new Error(`Transaction timed out after ${MAX_POLL_MS / 1000}s (hash: ${response.hash})`);
     }
     await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
-    getResponse = await rpc.getTransaction(response.hash);
+    getResponse = await submitRpc.getTransaction(response.hash);
   }
 
   if (getResponse.status === "SUCCESS") {
@@ -450,9 +531,12 @@ function parseMarket(raw: Market): ParsedMarket {
     collateralLocked: stroopToUSDC(raw.collateral_locked),
     proposer: raw.proposer,
     proposedOutcome: raw.proposed_outcome,
+    evidenceHash: evidenceDigest(raw.evidence_hash),
     proposalTime: new Date(Number(raw.proposal_time) * 1000),
     disputer: raw.disputer,
     outcome: raw.outcome,
+    poolRaw: raw.pool_payout_total,
+    lpRaw: raw.total_lp_shares,
     poolPayoutTotal: stroopToUSDC(raw.pool_payout_total),
   };
 }
@@ -485,16 +569,7 @@ export function displayYesFraction(market: ParsedMarket): number {
  */
 export function claimablePayout(market: ParsedMarket, pos: ParsedPosition): number {
   if (market.state !== MarketState.Resolved || market.outcome == null) return 0;
-  switch (market.outcome) {
-    case Outcome.Yes:
-      return pos.yes;
-    case Outcome.No:
-      return pos.no;
-    case Outcome.Void:
-      return (pos.yes + pos.no) / 2;
-    default:
-      return 0;
-  }
+  return stroopToUSDC(positionPayout(pos.raw.yes, pos.raw.no, market.outcome));
 }
 
 /**

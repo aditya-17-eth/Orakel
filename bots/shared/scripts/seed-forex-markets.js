@@ -3,7 +3,7 @@
 // Pins each market's criteria doc to IPFS, then creates it via the admin 2-of-3
 // multisig (see ../market-admin.js). Run once:
 //
-//   ADMIN_SECRET=S... ADMIN_COSIGNER_SECRET=S... PINATA_JWT=... node scripts/seed-forex-markets.js
+//   ADMIN_SECRET=S... [ADMIN_COSIGNER_SECRET=S...] PINATA_JWT=... node scripts/seed-forex-markets.js
 //   node scripts/seed-forex-markets.js --dry-run   # offline preview: prints params only
 //
 // The admin/creator must hold enough test-USDC for the initial liquidity (1,000
@@ -90,9 +90,13 @@ async function main() {
   }
 
   const admin = DRY_RUN ? null : Keypair.fromSecret(requireEnv('ADMIN_SECRET'));
-  const cosigner = DRY_RUN ? null : Keypair.fromSecret(requireEnv('ADMIN_COSIGNER_SECRET'));
+  // Cosigner only when the admin account is a multisig (testnet 2-of-3); the
+  // mainnet admin is a single key.
+  const cosignerSecret = DRY_RUN ? null : process.env.ADMIN_COSIGNER_SECRET;
+  const cosigner = cosignerSecret ? Keypair.fromSecret(cosignerSecret) : null;
+  const signers = admin ? (cosigner ? [admin, cosigner] : [admin]) : [];
   if (admin) console.log(`admin/creator = ${admin.publicKey()}`);
-  if (cosigner) console.log(`cosigner      = ${cosigner.publicKey()}\n`);
+  console.log(`cosigner      = ${cosigner ? cosigner.publicKey() : '(none — signing single-sig)'}\n`);
 
   for (const m of MARKETS) {
     console.log(`▶ ${m.question}`);
@@ -124,7 +128,7 @@ async function main() {
       positionCap: POSITION_CAP,
       bond: BOND,
       initialLiquidity: INITIAL_LIQUIDITY,
-    }, [admin, cosigner]);
+    }, signers);
     console.log(`  ✓ created market id=${id}  tx=${hash}\n`);
   }
 

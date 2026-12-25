@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
+import { readEventHistory } from "@/lib/event-history";
 import {
-  ContractEventRow,
-  eventMarketId,
+  TRADE_NAMES,
   tradeToPoint,
   type PricePoint,
 } from "@/lib/events";
@@ -26,32 +26,18 @@ export async function GET(
     return NextResponse.json({ points: [], totalVolume: 0, configured: false });
   }
 
-  let query = supabase
-    .from("contract_events")
-    .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
-    .eq("contract_id", CONTRACT_ID)
-    .in("name", ["buy", "sell"])
-    .order("ledger", { ascending: true })
-    .limit(5000);
-
-  const windowMs = RANGE_MS[range];
-  if (windowMs) {
-    const cutoff = new Date(Date.now() - windowMs).toISOString();
-    query = query.gte("ledger_closed_at", cutoff);
-  }
-
-  const { data, error } = await query;
-  if (error) {
+  const windowMs = Object.hasOwn(RANGE_MS, range) ? RANGE_MS[range] : null;
+  const cutoff = windowMs ? new Date(Date.now() - windowMs).toISOString() : undefined;
+  const rows = await readEventHistory(supabase, CONTRACT_ID, TRADE_NAMES, { marketId: id }, cutoff);
+  if (!rows) {
     // Degrade gracefully (bad key, network, etc.) so read-only pages show a
     // clean empty state rather than throwing.
     return NextResponse.json({ points: [], totalVolume: 0, configured: false });
   }
 
-  const rows = (data ?? []) as ContractEventRow[];
   const points: PricePoint[] = [];
   let totalVolume = 0;
   for (const row of rows) {
-    if (eventMarketId(row) !== id) continue;
     const point = tradeToPoint(row);
     if (!point) continue;
     points.push(point);

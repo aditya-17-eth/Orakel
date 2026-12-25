@@ -5,12 +5,11 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from "react";
-import { KitEventType } from "@creit.tech/stellar-wallets-kit";
-import { ensureKit, rememberWallet, getRememberedWallet } from "@/lib/wallet-kit";
-import { config } from "@/lib/stellar";
+import { getAddress as readFreighter } from "@stellar/freighter-api";
+import { isPickerDismissal, verifySessionAddress } from "@/lib/wallet-session";
+import { config, NETWORK_LABEL } from "@/lib/stellar";
 
 export interface WalletContextValue {
   address: string | null;
@@ -26,46 +25,55 @@ export interface WalletContextValue {
   getWalletNetwork: () => Promise<string>;
 }
 
+// Wallets Kit sets CSS variables on <html> as soon as it loads. Defer
+// that browser side effect until React has hydrated the initial document.
+const loadWalletKit = () => import("@/lib/wallet-kit");
+
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [ready, setReady] = useState(false);
-  const selectedId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
+    let active = true;
+    let revision = 0;
     let unsubState: (() => void) | undefined;
     let unsubWallet: (() => void) | undefined;
-    try {
+    void loadWalletKit().then(({ ensureKit, rememberWallet, KitEventType }) => {
+      if (!active) return;
       const kit = ensureKit();
 
-      unsubState = kit.on(KitEventType.STATE_UPDATED, (e) => {
-        setAddress(e.payload.address ?? null);
-      });
+      // Wallets Kit emits cached state as soon as this listener subscribes.
+      // Confirm Freighter access silently before displaying a remembered account.
+      const sync = async (candidate?: string) => {
+        const current = ++revision;
+        let verified: string | null = null;
+        try {
+          if (candidate) {
+            verified = await verifySessionAddress(candidate, kit.selectedModule.productId, readFreighter);
+          }
+        } catch {
+          // Locked, switched or revoked. Only a user gesture can request access.
+        }
+        if (active && current === revision) {
+          setAddress(verified);
+          setReady(true);
+        }
+      };
       unsubWallet = kit.on(KitEventType.WALLET_SELECTED, (e) => {
-        selectedId.current = e.payload.id;
         rememberWallet(e.payload.id);
       });
-
-      // Attempt to restore a previously connected wallet silently.
-      (async () => {
-        const remembered = getRememberedWallet();
-        if (remembered) {
-          try {
-            kit.setWallet(remembered);
-            const { address: addr } = await kit.getAddress();
-            if (addr) setAddress(addr);
-          } catch {
-            // Wallet locked / access not granted yet — stay disconnected.
-          }
-        }
-        setReady(true);
-      })();
-    } catch {
-      setReady(true);
-    }
+      unsubState = kit.on(KitEventType.STATE_UPDATED, (e) => {
+        void sync(e.payload.address);
+      });
+      if (!revision) void sync();
+    }).catch(() => {
+      if (active) setReady(true);
+    });
     return () => {
+      active = false;
       unsubState?.();
       unsubWallet?.();
     };
@@ -74,15 +82,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const connect = useCallback(async () => {
     setConnecting(true);
     try {
-      const kit = ensureKit();
+      const kit = (await loadWalletKit()).ensureKit();
       const { address: addr } = await kit.authModal();
-      setAddress(addr ?? null);
+      setAddress(await verifySessionAddress(addr, kit.selectedModule.productId, readFreighter));
+    } catch (error) {
+      if (!isPickerDismissal(error)) throw error;
     } finally {
       setConnecting(false);
     }
   }, []);
 
   const disconnect = useCallback(async () => {
+    const { ensureKit, rememberWallet } = await loadWalletKit();
     try {
       const kit = ensureKit();
       await kit.disconnect();
@@ -95,19 +106,28 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const signTransaction = useCallback(
     async (xdr: string) => {
-      const kit = ensureKit();
+      const kit = (await loadWalletKit()).ensureKit();
       const { address: addr } = await kit.getAddress();
-      const { signedTxXdr } = await kit.signTransaction(xdr, {
+      if (!address || addr !== address) throw new Error("Wallet account changed. Reconnect and review the transaction.");
+      await verifySessionAddress(addr, kit.selectedModule.productId, readFreighter);
+      const { networkPassphrase } = await kit.getNetwork();
+      if (networkPassphrase !== config.networkPassphrase) {
+        throw new Error("Switch your wallet to " + NETWORK_LABEL + " before signing.");
+      }
+      const { signedTxXdr, signerAddress } = await kit.signTransaction(xdr, {
         address: addr,
         networkPassphrase: config.networkPassphrase,
       });
+      if (signerAddress && signerAddress !== addr) {
+        throw new Error("Wallet signed with another account. Reconnect before retrying.");
+      }
       return signedTxXdr;
     },
-    []
+    [address]
   );
 
   const getWalletNetwork = useCallback(async () => {
-    const kit = ensureKit();
+    const kit = (await loadWalletKit()).ensureKit();
     const { networkPassphrase } = await kit.getNetwork();
     return networkPassphrase;
   }, []);
