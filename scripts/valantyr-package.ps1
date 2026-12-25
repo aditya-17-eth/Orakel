@@ -45,6 +45,25 @@ try {
   $files += "docs/valantyr/12-validation/criteria/$($wallet.market.criteria_ref.Substring(7)).json"
   $files += "docs/valantyr/12-validation/evidence/$($wallet.receipt.evidence_hash).json"
   $files += "docs/valantyr/12-validation/receipts/$($proposal.hash).json"
+  # Include only the public market 3 commitments. Local wallet snapshots stay private.
+  $records = 'docs/valantyr/12-validation'
+  $tx3 = '737c9dc1f9c4c8e213ca79ad7bf08491797a3d8ba44099605359e87095ce4d76'
+  $receipt3 = Get-Content -LiteralPath "$records/receipts/$tx3.json" -Raw | ConvertFrom-Json
+  if ($receipt3.transaction -cne $tx3 -or $receipt3.market_id -ne '3' -or
+      $receipt3.contract -cne $wallet.contract -or $receipt3.network -ne 'testnet' -or
+      $receipt3.evidence_hash -cnotmatch '^[a-f0-9]{64}$') { throw 'Unexpected market 3 receipt' }
+  $files += "$records/receipts/$tx3.json"
+  $hash3 = $receipt3.evidence_hash
+  foreach ($kind in @('evidence','criteria')) {
+    $path3 = "$records/$kind/$hash3.json"
+    if ((Get-FileHash -LiteralPath $path3 -Algorithm SHA256).Hash -ne $hash3) { throw "Invalid market 3 $kind" }
+    $files += $path3
+    if ($kind -eq 'evidence') {
+      $bundle3 = Get-Content -LiteralPath $path3 -Raw | ConvertFrom-Json
+      if ($bundle3.market_id -ne '3' -or $bundle3.criteria_ref -cnotmatch '^sha256:[a-f0-9]{64}$') { throw 'Unexpected market 3 evidence' }
+      $hash3 = $bundle3.criteria_ref.Substring(7)
+    }
+  }
   $sorted = $files | Sort-Object -Unique
   $sums = [Collections.Generic.List[string]]::new()
   foreach ($file in $sorted) {

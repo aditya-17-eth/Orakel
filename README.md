@@ -6,6 +6,8 @@
 
 [Open local review](docs/valantyr/13-submission/review.html) · [Start here](docs/valantyr/README.md) · [Release audit](docs/valantyr/03-orakel-audit/release-audit.md) · [Setup and tests](docs/valantyr/12-validation/README.md) · [Scope and eligibility](docs/valantyr/01-hackathon/eligibility-scoring.md)
 
+[Market #3 validation](docs/valantyr/12-validation/market-3.md) covers native Varial signing, a 33.9879598 test VUSD claim and hosted Supabase reconciliation. The trader did not deposit liquidity before lock. The seed provider redeemed separately.
+
 ## Run the testnet demo
 
 Use Node 22.14+ in the 22 series. The launcher selects the verified testnet contract, VUSD asset and local archive without a wallet or database. In a new checkout run the following from the root.
@@ -53,7 +55,7 @@ The material below documents the pre-existing Orakel implementation and its earl
 [![Tests](https://img.shields.io/badge/tests-53%20passing-3fb950)](#21-test-results--testing-documentation)
 ![Status](https://img.shields.io/badge/status-testnet%20live%20·%20mainnet%20deployed-e8b84b)
 
-**[Live app](https://orakel-one.vercel.app/) · [Demo video](https://drive.google.com/file/d/1_dNSuaSFdRzRp9vqipunaRKh39AmaYEP/view?usp=sharing) · [Whitepaper](frontend/content/whitepaper.md) · [Architecture](docs/ORAKEL_ARCHITECTURE.md) · [Security review](docs/SECURITY_REVIEW.md)**
+**[Live app](https://orakel-one.vercel.app/) · [Demo video](https://drive.google.com/file/d/1_dNSuaSFdRzRp9vqipunaRKh39AmaYEP/view?usp=sharing) · [Whitepaper](frontend/content/whitepaper.md) · [Valantyr settlement](docs/valantyr/05-architecture/settlement-spec.md) · [Valantyr threat model](docs/valantyr/09-privacy-security/threat-model.md)**
 
 </div>
 
@@ -163,15 +165,7 @@ The run is recorded in [`docs/adversarial-run.json`](docs/adversarial-run.json) 
 
 ### Screenshots
 
-🔲 **PENDING** — the `docs/assets/` folder does not exist yet. Capture these six screens from the [live app](https://orakel-one.vercel.app/), commit them to `docs/assets/`, and the table below renders.
-
-| Markets | Market detail | Portfolio |
-| :---: | :---: | :---: |
-| ![Markets](docs/assets/markets.png) | ![Market detail](docs/assets/market.png) | ![Portfolio](docs/assets/portfolio.png) |
-
-| Leaderboard | Whitepaper | Resolution timeline |
-| :---: | :---: | :---: |
-| ![Leaderboard](docs/assets/leaderboard.png) | ![Whitepaper](docs/assets/whitepaper.png) | ![Resolution](docs/assets/resolution.png) |
+The original Orakel screenshots were never added to this checkout. See the [Valantyr review](docs/valantyr/13-submission/review.html) for the two P1 settlement paths.
 
 ---
 
@@ -254,7 +248,7 @@ Orakel/
 **Bots:** Node.js ≥ 20 · `@stellar/stellar-sdk` · Reflector · Supabase · IPFS (Pinata) · Telegram
 **Web:** Next.js 16 · React 19 · TypeScript · Tailwind v4 · Stellar Wallets Kit · Recharts · Framer Motion
 
-Full prose walkthrough: [`docs/ORAKEL_ARCHITECTURE.md`](docs/ORAKEL_ARCHITECTURE.md). Diagram companion: [`docs/ARCHITECTURE_DIAGRAM.md`](docs/ARCHITECTURE_DIAGRAM.md).
+Full prose walkthrough: `docs/ORAKEL_ARCHITECTURE.md` (local only). Diagram companion: `docs/ARCHITECTURE_DIAGRAM.md` (local only).
 
 ---
 
@@ -586,16 +580,16 @@ The YES price is the market's probability estimate. `yes_price_bps = 7200` means
 | Document | What it covers |
 | --- | --- |
 | [`frontend/content/whitepaper.md`](frontend/content/whitepaper.md) | The mechanism in full — AMM math, bond economics, resolution game theory, the adversarial run (§4). Rendered in-app at `/whitepaper`. |
-| [`docs/ORAKEL_ARCHITECTURE.md`](docs/ORAKEL_ARCHITECTURE.md) | Full system architecture in prose. §2 ("the life of one market") is the fastest way to understand the whole system. |
-| [`docs/ARCHITECTURE_DIAGRAM.md`](docs/ARCHITECTURE_DIAGRAM.md) | Mermaid companion — system topology, sequence diagrams, state machine. |
-| [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) | Internal threat model: invariants I1–I6, findings H-1…H-3, M-1…M-6, accepted risks. |
-| [`docs/criteria-template.md`](docs/criteria-template.md) | The template every market's resolution-criteria document is written from. |
+| `docs/ORAKEL_ARCHITECTURE.md` (local only) | Full system architecture in prose. §2 ("the life of one market") is the fastest way to understand the whole system. |
+| `docs/ARCHITECTURE_DIAGRAM.md` (local only) | Mermaid companion — system topology, sequence diagrams, state machine. |
+| `docs/SECURITY_REVIEW.md` (local only) | Internal threat model: invariants I1–I6, findings H-1…H-3, M-1…M-6, accepted risks. |
+| `docs/criteria-template.md` (local only) | The template every market's resolution-criteria document is written from. |
 | [`docs/criteria/`](docs/criteria/) | Live criteria documents for each deployed market (BTC, XLM, EUR/USD, GBP/USD). |
 | [`contracts/orakel-contracts/README.md`](contracts/orakel-contracts/README.md) | Contract build, deploy and arbiter-multisig setup. |
 | [`mainnet.json`](mainnet.json) | Authoritative mainnet deploy record — tx hashes, wasm hashes, toolchain, post-init read-back. |
 | [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) · [`DEPLOY_INDEXER.md`](DEPLOY_INDEXER.md) | Database schema and indexer deployment. |
 | [`BACKEND_HANDOFF.md`](BACKEND_HANDOFF.md) | Backend interface contract between the bots, indexer and web app. |
-| [`docs/ORAKEL_SPRINT_PLAN.md`](docs/ORAKEL_SPRINT_PLAN.md) | Build plan and delivery history. |
+| `docs/ORAKEL_SPRINT_PLAN.md` (local only) | Build plan and delivery history. |
 
 ---
 
@@ -717,7 +711,7 @@ flowchart LR
 | --- | --- |
 | **Backfill `docs/adversarial-run.json`** | The flagship proof currently renders with `TODO` hashes ([§5](#5-transaction-hashes--contract-interaction-proof)) |
 | **Wire `POST /api/faucet`** | Makes onboarding self-serve end to end ([§11](#11-user-onboarding-process)) |
-| **Capture screenshots into `docs/assets/`** | Six broken image links in [§1](#1-project-overview) |
+| **Capture screenshots into `docs/assets/`** | Optional historical Orakel gallery |
 | **Vercel Web Analytics + Sentry** | No product analytics or error tracking today ([§18](#18-analytics-and-monitoring)) |
 | **Admin multisig on mainnet** | Finding H-2 — currently a single key on mainnet |
 
@@ -774,7 +768,7 @@ flowchart LR
 
 ## 19. Security review
 
-**[`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md)** — an **internal threat model, not a third-party audit.**
+**`docs/SECURITY_REVIEW.md` (local only)** — an **internal threat model, not a third-party audit.**
 
 > No self-produced document can honestly be called an audit report. This is stated up front in the document itself, and repeating it here is deliberate: several HIGH findings are **accepted risks for the testnet phase**, with the specific mitigation each one needs before real money.
 
@@ -812,7 +806,7 @@ Keeper and watcher both sample Reflector at `resolve_time` **floored to the orac
 
 ### IPFS-committed resolution criteria
 
-The criteria document — exact data source, what YES means, void semantics — is pinned to IPFS and its CID committed on-chain **in `create_market`, before trading opens**. The question text is marketing; the CID is the contract. Template: [`docs/criteria-template.md`](docs/criteria-template.md); live documents in [`docs/criteria/`](docs/criteria/).
+The criteria document — exact data source, what YES means, void semantics — is pinned to IPFS and its CID committed on-chain **in `create_market`, before trading opens**. The question text is marketing; the CID is the contract. Template: `docs/criteria-template.md` (local only); live documents in [`docs/criteria/`](docs/criteria/).
 
 The keeper likewise pins its **evidence bundle** (raw API response, its parse, timestamp) with every proposal, so any observer can audit the reasoning, not just the verdict.
 
@@ -840,7 +834,7 @@ Display names and avatars are set by signing a message, verified server-side aga
 
 ### Leverage / margin (preview)
 
-A margin engine exists on an unmerged contract branch and is surfaced as a non-trading preview at `/leverage`, explicitly labelled as planned in [`docs/ARCHITECTURE_DIAGRAM.md`](docs/ARCHITECTURE_DIAGRAM.md).
+A margin engine exists on an unmerged contract branch and is surfaced as a non-trading preview at `/leverage`, explicitly labelled as planned in `docs/ARCHITECTURE_DIAGRAM.md` (local only).
 
 ---
 
@@ -1072,7 +1066,7 @@ See [§5](#5-transaction-hashes--contract-interaction-proof). Total deploy cost 
 | `lp_fee_bps` | `100` (1%) |
 | `min_bond` | `500000000` = **50 USDC** — fixed at initialize, no setter |
 
-**Key custody:** secrets live in the Stellar CLI keystore (Windows Secure Store) under identities `orakel-mainnet-deployer` and `orakel-mainnet-admin`; never exported to any file. See [`docs/KEYS.md`](docs/KEYS.md).
+**Key custody:** secrets live in the Stellar CLI keystore (Windows Secure Store) under identities `orakel-mainnet-deployer` and `orakel-mainnet-admin`; never exported to any file. See `docs/KEYS.md` (local only).
 
 > ⚠️ **Known mainnet risks, stated plainly:** admin and arbiter are currently the **same single account** (findings H-1 and H-2). Converting the admin to a 2-of-3 multisig and appointing independent arbiters is a prerequisite for real volume, and is the first item on the [pre-mainnet checklist](#pre-mainnet-checklist).
 

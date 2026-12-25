@@ -1,5 +1,7 @@
 # Connected wallet validation
 
+For the later Varial and Mumbai Supabase checks, see [market 3](market-3.md). The DNS failure below concerned the previous database configuration.
+
 **Public follow-up completed on 24 December 2026.** [Market 2 settlement and transaction audit](wallet-2.md) covers the subsequent authorized run, including both wallet claims, the original seed provider and all 11 public transactions. The notes below preserve the earlier read-only test and local WASM simulation.
 
 ## Earlier checks on 23 December UTC

@@ -1,6 +1,8 @@
 # Keeper and indexer recovery
 
-Last verified 25 December 2026 IST on the frozen P1 testnet deployment. The indexer runs locally against hosted Supabase. The keeper ran in read-only check mode. No new Stellar transaction was submitted.
+The initial read-only check ran on 25 December 2026 IST on the frozen P1 testnet deployment. The indexer runs locally against hosted Supabase. The keeper ran in read-only check mode. No new Stellar transaction was submitted.
+
+The later [market 3 run](market-3.md) verified native Varial signatures and nine more events across eight transactions. The combined comparison covered 38 events across 34 market transactions. The earlier connection checks below describe the state before this run.
 
 ## Safe checks from the repository root
 

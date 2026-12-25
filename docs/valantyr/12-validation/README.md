@@ -6,7 +6,7 @@ Use Node 22.14 or later in the 22 series, npm, Rust 1.90.0 with `wasm32v1-none`,
 
 See [market 3 with Varial](market-3.md) for the later native wallet run, signed trade receipts and the limits of its liquidity coverage.
 
-The [recovery guide](worker-recovery.md) covers the Mumbai testnet database, local indexer, keeper checks, native Varial verification and rollback. On 25 December IST, Stellar and Supabase matched for 29 events across 26 transactions. Run `node bots/shared/scripts/check-p1-workers.js` for the isolated Stellar read. On the configured Windows host use `pwsh -NoProfile -File scripts/valantyr-hosted.ps1 verify` for the hosted read. Compare the full digests.
+The [recovery guide](worker-recovery.md) covers the Mumbai testnet database, local indexer, keeper checks, native Varial verification and rollback. The baseline check covers 29 events across 26 transactions. Including the separate market 3 check brings the total to 38 events across 34 market transactions. Run `node bots/shared/scripts/check-p1-workers.js` for the isolated Stellar read. On the configured Windows host use `pwsh -NoProfile -File scripts/valantyr-hosted.ps1 verify` for the hosted read. Compare the full digests.
 
 ## Frozen release and frontend checks
 
