@@ -1,4 +1,5 @@
-// Create a single market on-chain from an already-pinned criteria CID.
+// Create an admin-authorized market. Legacy clients supply a CID.
+// MARKET_ABI=v1 generates, saves and commits the exact rule instead.
 //
 // Use this when the criteria doc is pinned out-of-band (you hold the CID). Signs
 // with the admin key, plus ADMIN_COSIGNER_SECRET when the admin account is a
@@ -16,7 +17,11 @@
 // bond=1000, liquidity=1000. The creator (admin) must hold >= liquidity USDC.
 
 import { Keypair } from '@stellar/stellar-sdk';
-import { config } from '../index.js';
+import { config, deployment, checkDeployment } from '../config.js';
+import { feedFor } from '../reflector.js';
+import { oracleForCategory } from '../oracle.js';
+import { rulesFor, serialize, criteriaRef as commitRules } from '../settlement.js';
+import { saveBytes } from '../evidence-files.js';
 import { existingMarketId, createMarketMultisig } from '../market-admin.js';
 
 const STROOPS_PER_USDC = 10_000_000n;
@@ -59,16 +64,28 @@ async function main() {
   const a = parseArgs(process.argv.slice(2));
 
   if (!a.question) throw new Error('--question is required');
-  if (!a['criteria-ref']) throw new Error('--criteria-ref is required (ipfs://<CID> or bare CID)');
+  checkDeployment();
+  if (deployment.abi === 'legacy' && !a['criteria-ref']) throw new Error('--criteria-ref is required (ipfs://<CID> or bare CID)');
   if (!a.lock) throw new Error('--lock is required (ISO-8601 UTC, e.g. 2026-08-14T16:00:00Z)');
   if (!a.resolve) throw new Error('--resolve is required (ISO-8601 UTC)');
 
   const question = a.question;
   const category = a.category ?? 'crypto_price';
-  const criteriaRef = a['criteria-ref'].startsWith('ipfs://') ? a['criteria-ref'] : `ipfs://${a['criteria-ref']}`;
   const lockTime = tsOf(a.lock);
   const resolveTime = tsOf(a.resolve);
   const disputeWindow = Number(a['dispute-window'] ?? 7200);
+  let criteriaRef;
+  if (deployment.abi === 'v1') {
+    const oracle = oracleForCategory(category);
+    if (!oracle || !Number.isSafeInteger(disputeWindow) || disputeWindow <= 0) throw new Error('Invalid oracle or window');
+    const rules = rulesFor({question, category, lock_time: lockTime, resolve_time: resolveTime,
+      dispute_window: disputeWindow}, await feedFor(oracle));
+    criteriaRef = commitRules(rules);
+    if (a['criteria-ref'] && a['criteria-ref'] !== criteriaRef) throw new Error('Supplied criteria differ from generated rules');
+    console.log('Rule copy:', await saveBytes('criteria', serialize(rules)));
+  } else {
+    criteriaRef = a['criteria-ref'].startsWith('ipfs://') ? a['criteria-ref'] : 'ipfs://' + a['criteria-ref'];
+  }
   const positionCap = usdcToStroops(a['position-cap'] ?? 5000);
   const bond = usdcToStroops(a.bond ?? 1000);
   const initialLiquidity = usdcToStroops(a.liquidity ?? 1000);

@@ -1,0 +1,13 @@
+{
+  "crate": "contracts/orakel-contracts/contracts/prediction-market",
+  "network": "testnet",
+  "contract": "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+  "wasmSha256": "9d7afc4f0f7546c5756f735839b92e0d37b69775a47e72017be6315186f6426a",
+  "bytes": 45237,
+  "sourceLF": {
+    "Cargo.lock": "966a07fd48590bf5dbaf567283d343c793ef4a58b62f04ec2469f020b18a3584",
+    "Cargo.toml": "4db10769f98a2d22f7b55d6900613205e34e2f13ca32cb2dec19a333558c1d0b",
+    "src/lib.rs": "22e18193d5812fe76d706b55edd755be535d027e08a2399e91c741210e32748d",
+    "src/test.rs": "0ae162dfc32dc5540b07be5c7778ba655f1d9c12887c106e4b4e9fbbd0c328a4"
+  }
+}

@@ -129,15 +129,17 @@ export async function getPortfolio({ wallet, offset = 0, limit = DEFAULT_LIMIT, 
   const ids = Array.from({ length: Math.max(0, Math.min(limit, marketCount - offset)) }, (_, index) => offset + index);
   const rows = await mapLimit(ids, 5, async (marketId) => {
     const args = [u64(marketId)];
-    const [rawMarket, rawPrice, rawPosition, rawLp] = await Promise.all([
+    const [rawMarket, rawPosition, rawLp] = await Promise.all([
       simulateFn(contractId, 'get_market', args),
-      simulateFn(contractId, 'yes_price_bps', args),
       simulateFn(contractId, 'get_user_position', [u64(marketId), addr(wallet)]),
       simulateFn(contractId, 'get_user_lp', [u64(marketId), addr(wallet)]),
     ]);
     const market = normalizeMarket(rawMarket);
     const position = normalizePosition(rawPosition);
-    const priceBps = asNumber(rawPrice);
+    // The old contract divides by zero once both reserves have been cleared.
+    const priceBps = market.outcome == null
+      ? asNumber(await simulateFn(contractId, 'yes_price_bps', args))
+      : [10000, 0, 5000][market.outcome];
     const lpShares = asBigInt(rawLp);
     const markValue = calculatePositionMarkValue(position.yes, position.no, priceBps, market.outcome);
     const lpValue = calculateLpValue(market, lpShares, priceBps);

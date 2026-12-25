@@ -6,5 +6,6 @@ export const dynamic = "force-dynamic";
 // Exposes the single source of truth (docs/adversarial-run.json) to the client
 // landing page. The whitepaper reads the same file directly on the server.
 export function GET() {
-  return NextResponse.json(loadAdversarialRun());
+  const run = loadAdversarialRun();
+  return run ? NextResponse.json(run) : NextResponse.json({ error: "Historical example unavailable" }, { status: 404 });
 }

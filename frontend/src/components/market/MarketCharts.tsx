@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { fetchTrades, type ChartRange } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ASSET_LABEL } from "@/lib/stellar";
 import { cn } from "@/lib/utils";
 
 const RANGES: ChartRange[] = ["1H", "24H", "ALL"];
@@ -27,10 +28,12 @@ interface Row {
 
 export function MarketCharts({
   marketId,
+  allTrades,
   liveYes,
   resolveTime,
 }: {
   marketId: number;
+  allTrades?: Awaited<ReturnType<typeof fetchTrades>>;
   liveYes: number; // fraction 0..1
   resolveTime: Date;
 }) {
@@ -48,9 +51,9 @@ export function MarketCharts({
   // impure `Date.now()` is called during render.
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    fetchTrades(marketId, range)
-      .then((res) => {
+    const request = range === "ALL" && allTrades
+      ? Promise.resolve(allTrades) : fetchTrades(marketId, range);
+    request.then((res) => {
         if (cancelled) return;
         setConfigured(res.configured);
         setHasTrades(res.points.length > 0);
@@ -84,6 +87,7 @@ export function MarketCharts({
       })
       .catch(() => {
         if (!cancelled) {
+          setConfigured(false);
           setRows([]);
           setHasTrades(false);
         }
@@ -92,7 +96,7 @@ export function MarketCharts({
     return () => {
       cancelled = true;
     };
-  }, [marketId, range, liveYes, resolveMs]);
+  }, [marketId, range, liveYes, resolveMs, allTrades]);
 
   const fmtTime = (t: number) => {
     const d = new Date(t);
@@ -103,7 +107,7 @@ export function MarketCharts({
 
   return (
     <div className="rounded-xl border border-border bg-surface p-5">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
           YES probability
         </div>
@@ -111,9 +115,10 @@ export function MarketCharts({
           {RANGES.map((r) => (
             <button
               key={r}
-              onClick={() => setRange(r)}
+              aria-pressed={range === r}
+              onClick={() => { if (r !== range) { setLoading(true); setRange(r); } }}
               className={cn(
-                "rounded px-2.5 py-1 font-mono text-[11px] transition-colors",
+                "min-h-9 rounded px-2.5 py-1 font-mono text-[11px] transition-colors",
                 range === r
                   ? "bg-surface-raised text-foreground"
                   : "text-muted-fg hover:text-secondary-fg"
@@ -130,7 +135,7 @@ export function MarketCharts({
       ) : !configured ? (
         <ChartEmpty
           title="Chart data unavailable"
-          hint="The event indexer is not configured for this environment."
+          hint="Indexed trade history is unavailable. Current quotes still come from the contract."
         />
       ) : !hasTrades ? (
         <ChartEmpty
@@ -271,7 +276,7 @@ function VolumeTooltip({ active, payload, fmtTime }: TipProps) {
   if (!row.volume) return null;
   return (
     <div className="rounded-md border border-border-strong bg-background px-2.5 py-1.5 font-mono text-[11px] shadow-lg">
-      <div className="text-secondary-fg">${row.volume.toFixed(2)} vol</div>
+      <div className="text-secondary-fg">{row.volume.toLocaleString("en-US", {maximumFractionDigits: 7})} {ASSET_LABEL} vol</div>
       <div className="text-dim">{fmtTime(row.t)}</div>
     </div>
   );

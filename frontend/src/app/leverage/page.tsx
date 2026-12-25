@@ -14,7 +14,7 @@ import {
 import { Info } from "lucide-react";
 import { getMarketCount, getMarket, yesPriceBps } from "@/lib/contract";
 import { fetchTrades } from "@/lib/api";
-import { ParsedMarket } from "@/lib/types";
+import { MarketState, ParsedMarket } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CategoryChip } from "@/components/market/primitives";
 import { cents, usd, shortDate } from "@/lib/format";
@@ -24,6 +24,7 @@ const STOPS = [1, 2, 5, 10, 20];
 
 export default function LeveragePage() {
   const [markets, setMarkets] = useState<ParsedMarket[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -35,17 +36,18 @@ export default function LeveragePage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const count = await getMarketCount();
+      const count = await getMarketCount(true);
       const loaded: ParsedMarket[] = [];
-      for (let i = count - 1; i >= 0 && loaded.length < 40; i--) {
+      for (let i = count - 1; i >= Math.max(0, count - 40) && !cancelled; i--) {
         const m = await getMarket(i);
-        if (m) loaded.push(m);
+        if (!m) { if (!cancelled) setFailed(true); continue; }
+        if (m.state === MarketState.Open && m.lockTime.getTime() > Date.now()) loaded.push(m);
       }
       if (cancelled) return;
       setMarkets(loaded);
       setSelectedId(loaded[0]?.id ?? null);
       setLoading(false);
-    })();
+    })().catch(() => { if (!cancelled) { setFailed(true); setLoading(false); } });
     return () => {
       cancelled = true;
     };
@@ -56,9 +58,11 @@ export default function LeveragePage() {
 
   useEffect(() => {
     if (selectedId == null) return;
+    let active = true;
     fetchTrades(selectedId, "ALL")
-      .then((r) => setSeries(r.points.map((p) => ({ t: p.t, yes: p.yes * 100 }))))
-      .catch(() => setSeries([]));
+      .then(r => { if (active) setSeries(r.points.map(p => ({ t: p.t, yes: p.yes * 100 }))); })
+      .catch(() => { if (active) setSeries([]); });
+    return () => { active = false; };
   }, [selectedId]);
 
   const p = side === "yes" ? yes : 1 - yes; // entry probability of the chosen side
@@ -80,48 +84,33 @@ export default function LeveragePage() {
 
   const health =
     preview.buffer >= 0.5
-      ? { label: "Safe", color: "var(--yes)" }
+      ? { label: "Wider buffer", color: "var(--yes)" }
       : preview.buffer >= 0.25
         ? { label: "Moderate", color: "var(--warning)" }
         : { label: "High risk", color: "var(--no)" };
   const riskMarkerPct = Math.min(97, (1 - preview.buffer) * 100);
 
-  // Build chart data (with a live-price anchor) in an effect so render stays pure.
-  const [chartData, setChartData] = useState<{ t: number; yes: number }[]>([]);
-  useEffect(() => {
-    const now = Date.now();
-    setChartData(
-      series.length > 0
-        ? [...series, { t: now, yes: yes * 100 }]
-        : [
-            { t: now - 3600_000, yes: yes * 100 },
-            { t: now, yes: yes * 100 },
-          ]
-    );
-  }, [series, yes]);
+  const chartData = series;
 
   return (
     <div className="mx-auto max-w-[1360px] px-5 py-8 sm:px-10">
       {/* Intro */}
       <div className="mb-3 font-mono text-xs uppercase tracking-[0.22em] text-primary">
-        Leverage &amp; margin trading
+        Research preview
       </div>
       <h1 className="max-w-3xl text-3xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-4xl">
-        Probability is the price. Liquidation is a probability too — so it never hides.
+        Leverage simulator
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-relaxed text-secondary-fg">
-        Size a leveraged position and watch the liquidation probability, stated in
-        plain cents. Entry probability is live from the selected market.
+        Use an open market’s quoted price to explore how leverage changes your liquidation threshold.
       </p>
 
       {/* Preview banner */}
       <div className="mt-5 flex items-start gap-2 rounded-lg border border-[color:var(--warning)]/35 bg-[color:var(--warning)]/8 px-4 py-3">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <p className="text-[13px] leading-relaxed text-secondary-fg">
-          <span className="font-semibold text-warning">Product preview.</span>{" "}
-          Margin trading is not yet enabled on-chain. Entry probability and the
-          chart are live; leverage figures are transparent derivations, and no
-          on-chain order is placed.
+          <span className="font-semibold text-warning">Simulation only.</span>{" "}
+          This model excludes fees, slippage and borrowing costs. It never submits an order.
         </p>
       </div>
 
@@ -132,7 +121,7 @@ export default function LeveragePage() {
         </div>
       ) : !market ? (
         <div className="mt-8 rounded-xl border border-dashed border-border-strong py-20 text-center text-sm text-muted-fg">
-          No markets available to model a leveraged position.
+          {failed ? "Couldn’t load the latest markets. Refresh to retry." : "No open markets among the latest 40. The simulator needs a market that is still trading."}
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
@@ -146,7 +135,7 @@ export default function LeveragePage() {
                 </span>
                 <select
                   value={selectedId ?? undefined}
-                  onChange={(e) => setSelectedId(Number(e.target.value))}
+                  onChange={(e) => { setSeries([]); setSelectedId(Number(e.target.value)); }}
                   className="ml-auto rounded-md border border-border-strong bg-surface px-2 py-1 text-xs text-secondary-fg focus:outline-none"
                 >
                   {markets.map((m) => (
@@ -180,7 +169,7 @@ export default function LeveragePage() {
               </div>
 
               <div className="h-[240px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+                {chartData.length ? <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
                     <defs>
                       <linearGradient id="levFill" x1="0" y1="0" x2="0" y2="1">
@@ -238,7 +227,7 @@ export default function LeveragePage() {
                       isAnimationActive={false}
                     />
                   </AreaChart>
-                </ResponsiveContainer>
+                </ResponsiveContainer> : <p className="py-12 text-center text-sm text-muted-fg">No indexed trades to chart.</p>}
               </div>
             </div>
           </div>
@@ -333,7 +322,7 @@ export default function LeveragePage() {
                   <span className="text-[17px] font-semibold text-no">{cents(preview.liqSelf)}</span>
                 </div>
                 <Row label="Shares" value={preview.shares.toFixed(1)} />
-                <Row label="Payout if right" value={usd(preview.payout)} valueClass="text-yes" />
+                <Row label="Gross payout before repayment" value={usd(preview.payout)} valueClass="text-yes" />
                 <Row label="Max loss" value={usd(preview.maxLoss)} />
                 <Row label="Borrowing" value={usd(preview.borrow)} />
               </div>

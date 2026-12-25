@@ -25,7 +25,7 @@ export async function sendTelegram(msg, opts = {}) {
 
   try {
     const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });

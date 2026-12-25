@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Valantyr · Testnet review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7f6;color:#102d38;font:16px/1.55 "IBM Plex Sans","Segoe UI",sans-serif}main,header{max-width:1240px;margin:auto;padding:24px 4%}header,nav,.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #d2e1de}header span{color:#49656d}.brand{font-size:25px;font-weight:650;letter-spacing:-.7px}.brand img{width:35px}h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.05em;line-height:1.08;margin:20px 0 16px}h2{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}p{max-width:70ch;margin:0 0 18px;color:#36535d}.hero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:32px;margin:32px 0}aside{background:white;border:1px solid #d2e1de;border-radius:12px;padding:22px}a{color:#1559bd;text-underline-offset:3px}a:focus-visible{outline:3px solid #2265d8;outline-offset:3px}a:hover{color:#102d38}dl{margin:0}dl div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:9px 0;border-bottom:1px solid #e3edeb}dt{color:#49656d}dd{margin:0;font:500 15px/1.6 "IBM Plex Mono",Consolas,monospace}strong{color:#00796f}.amber{color:#874106}nav{margin-top:16px;font-size:15px}small{display:block;margin-top:16px;color:#49656d}section{border-top:1px solid #d2e1de;padding:26px 0}code{font-size:14px;overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#102d38;color:white;padding:20px;border-radius:8px} @media(max-width:850px){.hero{grid-template-columns:1fr;gap:20px}header{padding:16px 4%}section{padding:22px 0}}
+</style></head>
+<body><header><div class="brand"><img alt="" src="../11-brand/valantyr.svg">Valantyr</div><span>Stellar testnet · Full Orbit</span></header>
+<main><h1>Every outcome has a record.</h1>
+<p>A BTC/USD market proposed NO even though the reported price exceeded the threshold. Follow the challenge, the signed correction and the trader’s payout.</p>
+<div class="hero">
+<aside><h2>Market 0 · Challenged</h2>
+<dl><div><dt>BTC/USD rule</dt><dd>≥ $45,000</dd></div><div><dt>Reflector</dt><dd>$45,285.43310216121470</dd></div>
+<div><dt>Proposed</dt><dd class="amber">NO</dd></div><div><dt>Settled</dt><dd><strong>YES</strong></dd></div>
+<div><dt>Trader received</dt><dd>38.8232247 VUSD</dd></div><div><dt>Resolution ledger</dt><dd>6388967</dd></div></dl>
+<nav aria-label="Archived records"><a href="../12-validation/criteria/a7b56bee1bbf7728dfe06b74adbc0a9d2167ff16857e59fe93eb86cb0e8bccb4.json">Rule file</a><a href="../12-validation/evidence/60aec9974514ff35e000e6b07bddaf29f6929a6dc112dfcec080d003a79c50d0.json">Evidence file</a></nav></aside>
+<aside><h2>Market 1 · Uncontested</h2>
+<dl><div><dt>BTC/USD rule</dt><dd>≥ $45,200</dd></div><div><dt>Reflector</dt><dd>$45,285.43310216121470</dd></div>
+<div><dt>Proposed</dt><dd >YES</dd></div><div><dt>Settled</dt><dd><strong>YES</strong></dd></div>
+<div><dt>Trader received</dt><dd>38.8232247 VUSD</dd></div><div><dt>Resolution ledger</dt><dd>6389148</dd></div></dl>
+<nav aria-label="Uncontested records"><a href="../12-validation/criteria/571f3c745858a97798c7254e69438651767a061b64cc2e3f7ee4099957cc8503.json">Rule file</a><a href="../12-validation/evidence/f3bf54d733d4049d532d3a755634d0f885711268d415a936ee00817885699ff8.json">Evidence file</a></nav></aside>
+</div>
+<p>The 15-minute dispute window applied to both markets. One operator controlled all three test keys. VUSD has no monetary value. See the <a href="../12-validation/p1.md">receipt report</a> for the exact ledger values.</p>
+<section><h2>Check the ledger</h2><p>These links open Stellar Expert online. The challenged proposal used the original evidence file but reached the wrong conclusion. Two signatures authorized its correction.</p>
+<nav aria-label="Challenged transactions"><a href="https://stellar.expert/explorer/testnet/tx/16ab08eab9b65bbf302d4602d85f87c1aeb4f7934cd89a1fb7c95951f1fdb059">Create</a> <a href="https://stellar.expert/explorer/testnet/tx/7709ea2d5001601afacbc20b07b90eb0df26c0f9b4ef7be9c1681cbc776f3c4c">Buy YES</a> <a href="https://stellar.expert/explorer/testnet/tx/133588d688639650775581311b615a764669aeeda5dc1f24a14ac0d7362b63ba">Buy NO</a> <a href="https://stellar.expert/explorer/testnet/tx/49fe0a76d50bc66ee4d6685cf352f2ed949939852187420d390ce63247c2a396">Propose NO</a> <a href="https://stellar.expert/explorer/testnet/tx/289d53afeb42b6c92a0f5e4ee56b14658fa1e3071888283f5b8ee3dbb48a0be8">Dispute</a> <a href="https://stellar.expert/explorer/testnet/tx/bd0dd50de64c7f6b2ced46eb6e2442aa57819e88c01bd5c9fe4ccea213520e49">Resolve YES</a> <a href="https://stellar.expert/explorer/testnet/tx/b7d11cc573dfad25093d791e6e718fe008d8eb1526450212aa26eaca6192005c">Trader claim</a> <a href="https://stellar.expert/explorer/testnet/tx/0d0a759f9669665761fe4f39ae3a1b2f924528258fc699b4c4369f90d60e910b">LP claim</a></nav>
+<p style="margin-top:22px">In market 1, the honest YES <a href="https://stellar.expert/explorer/testnet/tx/65c8de239e193fc20db943818f429b9c519b99111ed5d24a2f71f4a424de5ee8">proposal</a> reached <a href="https://stellar.expert/explorer/testnet/tx/768cc5cf567355b984dbba528f653fee2706914184cbe718fe41574098fbbc10">ordinary finalization</a> after 925 seconds. Compare the <a href="https://stellar.expert/explorer/testnet/tx/32cf48d68c5ed3f7e6b980f13a5644174f0df97fe111e6b690ffac25d8b81eff">trader redemption</a>.</p></section>
+<section><h2>Replay locally</h2><p>From the extracted package root, use Node 22.14+ and npm. Installation may require internet access. After installation, replay needs no wallet, connection or database.</p>
+<pre><code>npm --prefix bots/shared ci
+node scripts/valantyr-preflight.mjs</code></pre>
+<nav aria-label="Local references"><a href="../../../README.md">Run the frontend</a><a href="../12-validation/runs/p1.json">Run manifest</a><a href="../12-validation/runs/p1.audit.json">Signed envelopes</a><a href="../12-validation/freeze.json">Contract freeze</a><a href="../03-orakel-audit/release-audit.md">Release audit</a></nav></section>
+</main></body></html>

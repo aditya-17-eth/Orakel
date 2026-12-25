@@ -30,10 +30,26 @@ export interface Market {
   collateral_locked: bigint;
   proposer: string;
   proposed_outcome: Outcome | null;
+  evidence_hash?: Uint8Array | null;
   proposal_time: bigint;
   disputer: string;
   outcome: Outcome | null;
   pool_payout_total: bigint;
+}
+
+export interface ResolutionReceipt {
+  market_id: bigint;
+  proposed_outcome: Outcome;
+  final_outcome: Outcome;
+  evidence_hash: Uint8Array;
+  proposer: string;
+  disputer?: string | null;
+  arbiter?: string | null;
+  proposal_time: bigint;
+  resolved_at: bigint;
+  resolution_ledger: number;
+  initial_pool_payout: bigint;
+  bond: bigint;
 }
 
 export interface Position {
@@ -65,13 +81,19 @@ export interface ParsedMarket {
   collateralLocked: number;
   proposer: string;
   proposedOutcome: Outcome | null;
+  evidenceHash?: string | null;
   proposalTime: Date;
   disputer: string;
   outcome: Outcome | null;
   poolPayoutTotal: number;
+  poolRaw: bigint;
+  lpRaw: bigint;
+  receipt?: ResolutionReceipt;
+  receiptMismatch?: boolean;
 }
 
 export interface ParsedPosition {
+  raw: { yes: bigint; no: bigint };
   yes: number;
   no: number;
   spent: number;

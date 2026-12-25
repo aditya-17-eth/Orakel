@@ -1,0 +1,38 @@
+{
+  "network": "testnet",
+  "protocol": 30,
+  "wasmHash": "862a3d92d12036b3ff41dd645f126c9f19fd674206238ba73e8e4cb4e31fd12c",
+  "upload": {
+    "hash": "f49113f29714d1b4a95a667754eaa26fc326b66b7c5a66a295a2c6cf94936dc8",
+    "ledger": 6385354,
+    "closedAt": "2026-12-22T14:40:27.000Z",
+    "chargedStroops": "4054848812",
+    "stats": {
+      "instructions": 2065124,
+      "readBytes": 0,
+      "writeBytes": 1240,
+      "readOnlyKeys": 0,
+      "writeKeys": 1,
+      "minResourceFee": "4663079804"
+    }
+  },
+  "deploy": {
+    "hash": "fcb7578e7be0301e659da5276bb03eb80e3818f50df34083e11172f69985431c",
+    "ledger": 6385355,
+    "closedAt": "2026-12-22T14:40:32.000Z",
+    "chargedStroops": "26263178",
+    "stats": {
+      "instructions": 344799,
+      "readBytes": 0,
+      "writeBytes": 104,
+      "readOnlyKeys": 1,
+      "writeKeys": 1,
+      "minResourceFee": "30206869"
+    }
+  },
+  "contract": "CD7MJWFAOOHP3NPCYDV4V2DT4YWDJ5KRMPQNBWTDFLGR3SJK3QU7FJVF",
+  "hello": [
+    "Hello",
+    "Valantyr"
+  ]
+}

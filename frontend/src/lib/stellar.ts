@@ -1,10 +1,12 @@
 import * as StellarSdk from "@stellar/stellar-sdk";
-import { NETWORK, preset, CONTRACT_ID as PRESET_CONTRACT_ID } from "./networks";
+import { NETWORK, preset, IS_P1, P1, CONTRACT_ID as PRESET_CONTRACT_ID } from "./networks";
 
 export { NETWORK };
 
 // Human-readable label for the active network (footer indicator, etc.).
 export const NETWORK_LABEL = preset.label;
+export const ASSET_LABEL = NETWORK === "mainnet" ? "USDC" :
+  IS_P1 || process.env.NEXT_PUBLIC_TEST_ASSET === "VUSD" ? "test VUSD" : "test USDC";
 
 // Individual env vars still override the preset, so a one-off RPC or a freshly
 // deployed contract needs no code change.
@@ -36,12 +38,11 @@ export const CONTRACT_ID = PRESET_CONTRACT_ID;
 // Admin account (the `initialize` admin). Used only to gate the /admin nav link
 // client-side; the real authorization is enforced on-chain by require_admin().
 // When unset, the Admin link stays hidden (the page is still reachable by URL).
-export const ADMIN_ADDRESS = process.env.NEXT_PUBLIC_ADMIN_ADDRESS || "";
+export const ADMIN_ADDRESS = IS_P1 ? P1.admin : process.env.NEXT_PUBLIC_ADMIN_ADDRESS || "";
 
-// USDC Stellar Asset Contract (SAC), 7 decimals. Test USDC on testnet, the real
-// circle-issued asset on mainnet.
+// P1 uses its own test VUSD SAC. Never pair it with a legacy balance.
 export const USDC_SAC =
-  process.env.NEXT_PUBLIC_TEST_USDC_SAC || preset.usdcSac;
+  IS_P1 ? P1.token : process.env.NEXT_PUBLIC_TEST_USDC_SAC || preset.usdcSac;
 
 // USDC decimals on Stellar = 7
 export const USDC_DECIMALS = 7;

@@ -69,5 +69,12 @@ export const preset: NetworkPreset = NETWORKS[NETWORK];
  * change. Shared by the browser (stellar.ts) and the server-only Supabase
  * reads, which must filter `contract_events` on the exact same id.
  */
-export const CONTRACT_ID =
-  process.env.NEXT_PUBLIC_ORAKEL_CONTRACT_ID || preset.contractId;
+export const P1 = {
+  contract: "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+  token: "CBORQKUZVGXANCLIIY23H2GXGO6ZFEHAEGQ7M3MJLB52LJLNKUAM2OZX",
+  admin: "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5",
+} as const;
+
+export const CONTRACT_ID = process.env.NEXT_PUBLIC_ORAKEL_CONTRACT_ID ||
+  (NETWORK === "testnet" ? P1.contract : preset.contractId);
+export const IS_P1 = NETWORK === "testnet" && CONTRACT_ID === P1.contract;

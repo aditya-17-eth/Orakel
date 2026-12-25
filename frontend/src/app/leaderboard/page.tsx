@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, Copy, ExternalLink, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { fetchLeaderboard, fetchProfiles } from "@/lib/api";
 import type { LeaderboardResponse, LeaderboardRow } from "@/app/api/leaderboard/route";
 import type { Profile } from "@/lib/profile";
-import { stroopToUSDC } from "@/lib/stellar";
+import { stroopToUSDC, ASSET_LABEL, NETWORK_LABEL } from "@/lib/stellar";
 import { compactUsd, usd, truncateAddr, STELLAR_EXPERT_ACCOUNT } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/Avatar";
@@ -23,6 +24,7 @@ function formatVolume(base: string): string {
   } catch {
     n = 0;
   }
+  if (ASSET_LABEL === "test VUSD") return n.toLocaleString("en-US", {maximumFractionDigits: 2});
   return n >= 100_000 ? compactUsd(n) : usd(n);
 }
 
@@ -49,15 +51,10 @@ export default function LeaderboardPage() {
   return (
     <div className="mx-auto max-w-[1320px] px-5 py-10 sm:px-10 sm:py-14">
       <header className="max-w-2xl">
-        <div className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
-          Leaderboard
-        </div>
-        <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-          Who&apos;s trading, and how much.
-        </h1>
+        <p className="mb-2 font-mono text-xs text-primary">Stellar {NETWORK_LABEL} · {ASSET_LABEL}</p>
+        <h1 className="text-4xl font-semibold tracking-[-.045em] sm:text-5xl">Leaderboard</h1>
         <p className="mt-4 text-base leading-relaxed text-secondary-fg">
-          Ranked by total volume traded on Orakel, straight off the indexer.
-          Settled in USDC.
+          Ranked by indexed trading volume in {ASSET_LABEL}.
         </p>
       </header>
 
@@ -65,21 +62,19 @@ export default function LeaderboardPage() {
         {res == null ? (
           <LoadingTable />
         ) : res.status === "unconfigured" ? (
-          <NoticeBox
-            tone="muted"
-            title="Leaderboard not configured"
-            detail={res.reason}
-          />
+          <>
+            <NoticeBox tone="muted" title="Rankings are unavailable"
+              detail="This deployment has no indexed trades feed. You can still verify both testnet settlements."/>
+            <div className="mt-5 flex flex-wrap justify-center gap-5 text-sm font-medium text-primary">
+              <Link className="inline-flex min-h-11 items-center hover:underline" href="/markets">Browse markets →</Link>
+              <Link className="inline-flex min-h-11 items-center hover:underline" href="/#records">Verify evidence →</Link>
+            </div>
+          </>
         ) : res.status === "error" ? (
           <NoticeBox
             tone="error"
             title="Couldn't load the leaderboard"
-            detail={
-              res.error.code
-                ? `${res.error.message} (${res.error.code})`
-                : res.error.message
-            }
-            hint={res.error.hint}
+            detail="We couldn’t retrieve indexed trading volume. Try refreshing in a moment."
           />
         ) : res.rows.length === 0 ? (
           <NoticeBox

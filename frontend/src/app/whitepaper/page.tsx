@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import Link from "next/link";
 import path from "node:path";
 import type { Metadata } from "next";
 import ReactMarkdown, { type Components } from "react-markdown";
@@ -10,12 +11,12 @@ import { Toc, type TocHeading } from "@/components/whitepaper/Toc";
 import { loadAdversarialRun } from "@/lib/adversarial-run.server";
 
 export const metadata: Metadata = {
-  title: "Whitepaper — Orakel",
+  title: "Valantyr · Orakel whitepaper",
   description:
     "How Orakel resolves prediction markets: bonded proposal, dispute window, independent watcher, and a 2-of-3 arbiter override — proven on testnet.",
 };
 
-const VERSION = "v0.1 — Working Draft";
+const VERSION = "Original draft · v0.1";
 const ADVERSARIAL_MARKER = "<!--ADVERSARIAL_RUN-->";
 const WORDS_PER_MINUTE = 200;
 
@@ -174,7 +175,7 @@ export default function WhitepaperPage() {
           Whitepaper
         </div>
         <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-5xl">
-          Prediction markets, resolved honestly.
+          Orakel protocol whitepaper
         </h1>
         <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-muted-fg">
           <span className="inline-flex items-center rounded-full border border-border-strong px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-secondary-fg">
@@ -192,8 +193,14 @@ export default function WhitepaperPage() {
         </aside>
 
         <article className="max-w-[68ch] text-[15px]">
+          <aside className="mb-8 border-l-4 border-yes bg-surface p-4">
+            This historical Orakel paper predates Valantyr’s evidence commitments and resolution receipts.
+            {" "}<Link href="/#records" className="text-primary underline">Inspect the current testnet records</Link>.
+          </aside>
           <Markdown>{before}</Markdown>
-          <AdversarialRun run={run} />
+          {run ? <AdversarialRun run={run} /> : (
+            <p>The original Orakel example is unavailable here. <Link href="/#records" className="text-primary underline">View the Valantyr archive</Link>.</p>
+          )}
           {after ? <Markdown>{after}</Markdown> : null}
         </article>
       </div>

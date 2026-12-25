@@ -1,3 +1,44 @@
+# Valantyr · Full Orbit testnet edition
+
+![Valantyr](docs/valantyr/11-brand/wordmark.svg)
+
+**Every outcome has a record.** Valantyr extends Orakel for market operators and traders who need to verify a disputed prediction-market payout. Follow the incorrect NO proposal, signed challenge, 2-of-3 YES correction and VUSD redemption on Stellar testnet. Test assets have no monetary value.
+
+[Open local review](docs/valantyr/13-submission/review.html) · [Start here](docs/valantyr/README.md) · [Release audit](docs/valantyr/03-orakel-audit/release-audit.md) · [Setup and tests](docs/valantyr/12-validation/README.md) · [Scope and eligibility](docs/valantyr/01-hackathon/eligibility-scoring.md)
+
+## Run the testnet demo
+
+Use Node 22.14+ in the 22 series. The launcher selects the verified testnet contract, VUSD asset and local archive without a wallet or database. In a new checkout run the following from the root.
+
+```sh
+npm --prefix bots/shared ci
+npm --prefix frontend ci
+node scripts/valantyr-preflight.mjs --source-only
+node scripts/valantyr-web.mjs p1 dev
+```
+
+Open [the local demo](http://127.0.0.1:3000). Select **Challenged**, then **Verify evidence**. Both hashes should match even though the original proposal was wrong. Repeat with **Uncontested**. Each transaction row links to Stellar Expert. Live market routes need testnet RPC access. The homepage replays archived data. Next.js may download IBM Plex at build time.
+
+The default testnet app uses P1 and its VUSD token. Open **#0** for the overturned decision and **#1** for ordinary finalization. When live reads fail, saved records remain available with wallet actions disabled. See the [release audit](docs/valantyr/03-orakel-audit/release-audit.md) for legacy configuration. Recording is paused.
+
+## Replay without the frontend
+
+```sh
+# In a fresh checkout with Node 22.14+
+npm --prefix bots/shared ci
+node bots/shared/scripts/replay.js p1
+# Optional earlier testnet rehearsal.
+node bots/shared/scripts/replay.js rehearsal
+```
+
+[P1 settlement receipts and transactions](docs/valantyr/12-validation/p1.md) are on `CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT`. The optional rehearsal replays the original instance `CBHZH7E4B57MMKJ7ENQZFXWWQCLNRCHDOHDHSDL4NQHRBFGCBAH2UAL7`. Offline replay checks archived data. Use `--live` while the RPC and oracle retain their history. The deployment uses real testnet signatures under a single operator's control. Mainnet remains on the legacy ABI.
+
+---
+
+## Historical Orakel project
+
+The material below documents the pre-existing Orakel implementation and its earlier submission. Its test counts, missing screenshot placeholders, older addresses, deployment advice and incomplete transaction table describe that earlier release. Use the links above for Valantyr and its separate rehearsal.
+
 <div align="center">
 
 # Orakel
@@ -386,7 +427,7 @@ cd ../finalizer   && npm start          # finalizes undisputed markets
 cd ../shared      && npm run indexer    # streams events → Supabase
 ```
 
-> Set `LIE_MODE=true` on the keeper **only** to reproduce the adversarial test.
+> The legacy inversion switch is now restricted. Use the [dedicated v1 rehearsal](docs/valantyr/12-validation/) for an adversarial test.
 
 ### 5. Database (optional — required for indexed views)
 

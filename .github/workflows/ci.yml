@@ -67,6 +67,11 @@ jobs:
         run: npm test
         working-directory: bots/shared
 
+      - name: Replay signed Valantyr testnet records offline
+        run: |
+          node bots/shared/scripts/replay.js rehearsal
+          node scripts/valantyr-preflight.mjs --source-only
+
       - name: Watcher unit tests
         run: npm test
         working-directory: bots/watcher
@@ -82,12 +87,13 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
 
+      - run: npm test
       - run: npm run lint
 
       # No Supabase secrets on purpose — getSupabaseAdmin() returns null and the

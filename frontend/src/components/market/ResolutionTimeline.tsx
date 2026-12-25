@@ -1,5 +1,8 @@
 "use client";
 
+import type { Settlement } from "@/lib/record";
+import { ASSET_LABEL } from "@/lib/stellar";
+
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { ExternalLink } from "lucide-react";
@@ -15,6 +18,8 @@ import {
   STELLAR_EXPERT_ACCOUNT,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { formatUnits } from "@/lib/trade-quote";
+import { challengeStep } from "@/lib/challenge-step";
 
 type StepKey = "open" | "proposed" | "disputed" | "resolved";
 
@@ -39,33 +44,51 @@ function outcomeName(o: number | null | undefined): string {
   return "—";
 }
 
-export function ResolutionTimeline({ market }: { market: ParsedMarket }) {
+export function ResolutionTimeline({ market, record }: { market: ParsedMarket; record?: Settlement }) {
   const [events, setEvents] = useState<TimelineEvent[] | null>(null);
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    fetchTimeline(market.id)
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = () => fetchTimeline(market.id)
       .then((res) => {
         if (cancelled) return;
         setEvents(res.events);
         setConfigured(res.configured);
       })
-      .catch(() => !cancelled && setEvents([]))
-      .finally(() => !cancelled && setLoading(false));
+      .catch(() => { if (!cancelled) setConfigured(false); })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+        if (market.state !== MarketState.Resolved || !record) timer = setTimeout(poll, 15000);
+      });
+    void poll();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [market.id]);
+  }, [market.id, market.state, record]);
 
   const steps = buildSteps(market, events ?? []);
+  if (record) {
+    const labels = { open: "Create market", proposed: "Propose", disputed: "Challenge",
+      resolved: record.challenged ? "Arbitrate" : "Finalize" };
+    for (const step of steps) {
+      const action = record.actions.find(a => a.label === labels[step.key]);
+      if (!action) continue;
+      step.txHash = action.hash;
+      step.ts = Date.parse(action.time);
+      if (step.key === "disputed") {
+        step.note = "Challenged " + Math.round((step.ts - market.proposalTime.getTime()) / 1000) + "s after the proposal.";
+      }
+    }
+  }
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-5">
-      <div className="mb-5 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
-        Resolution timeline
-      </div>
+    <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <h2 className="mb-5 text-xl font-semibold tracking-tight">Resolution timeline</h2>
 
       {loading ? (
         <div className="flex flex-col gap-3">
@@ -81,9 +104,26 @@ export function ResolutionTimeline({ market }: { market: ParsedMarket }) {
         </ol>
       )}
 
+      {market.receiptMismatch && (
+        <p role="alert" className="mt-4 text-xs text-no">
+          The receipt conflicts with the market record. Verify the settlement transaction.
+        </p>
+      )}
+      {market.receipt && (
+        <dl className="mt-4 border-t border-border pt-3 font-mono text-xs">
+          <div className="flex flex-wrap justify-between gap-2">
+            <dt className="text-muted-fg">Resolution ledger</dt>
+            <dd>{market.receipt.resolution_ledger}</dd>
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-2">
+            <dt className="text-muted-fg">Initial LP payout</dt>
+            <dd>{formatUnits(market.receipt.initial_pool_payout)} {ASSET_LABEL}</dd>
+          </div>
+        </dl>
+      )}
       {!configured && (
         <p className="mt-4 font-mono text-[11px] text-dim">
-          Actor and tx details are unavailable — indexer not configured.
+          {record ? "Transaction links come from the saved testnet run. Its evidence and resolution ledger match this market." : "Showing contract data. Indexed transaction links are unavailable."}
         </p>
       )}
     </div>
@@ -107,7 +147,7 @@ function StepRow({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08, duration: 0.35, ease: "easeOut" }}
-      className="relative flex gap-4"
+      className="relative flex gap-2 sm:gap-4"
     >
       {/* rail */}
       <div className="flex flex-col items-center">
@@ -121,7 +161,7 @@ function StepRow({
           className={cn(
             "mt-1 h-3 w-3 shrink-0 rounded-full ring-4",
             dominant
-              ? "bg-no ring-[color:var(--no)]/20"
+              ? "bg-[color:var(--dispute)] ring-amber-100"
               : reached
                 ? "bg-primary ring-[color:var(--primary)]/15"
                 : "bg-surface-raised ring-transparent"
@@ -140,25 +180,25 @@ function StepRow({
       {/* card */}
       <div
         className={cn(
-          "mb-1 flex-1 rounded-lg border px-4 py-3 transition-colors",
+          "mb-1 min-w-0 flex-1 rounded-lg border px-3 sm:px-4 py-3 transition-colors",
           dominant
-            ? "border-[color:var(--no)]/45 bg-[color:var(--no)]/8 shadow-[0_0_0_1px_var(--no)]/10"
+            ? "border-amber-300 bg-amber-50"
             : reached
               ? "border-border-strong bg-surface-raised/40"
               : "border-dashed border-border bg-transparent"
         )}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             className={cn(
               "font-semibold",
-              dominant ? "text-no text-[15px]" : reached ? "text-foreground text-sm" : "text-dim text-sm"
+              dominant ? "text-warning text-[15px]" : reached ? "text-foreground text-sm" : "text-dim text-sm"
             )}
           >
             {step.label}
           </span>
           {step.ts ? (
-            <span className="shrink-0 font-mono text-[11px] text-dim">
+            <span className="font-mono text-[11px] text-dim">
               {dateTime(new Date(step.ts))}
             </span>
           ) : (
@@ -183,7 +223,7 @@ function StepRow({
           <div
             className={cn(
               "mt-1 text-[12px]",
-              dominant ? "font-medium text-no" : "text-muted-fg"
+              dominant ? "font-medium text-warning" : "text-muted-fg"
             )}
           >
             {step.note}
@@ -204,7 +244,7 @@ function StepRow({
             )}
             {step.bond != null && (
               <span>
-                Bond <span className="text-secondary-fg">{usd(step.bond)}</span>
+                Bond <span className="text-secondary-fg">{ASSET_LABEL === "test VUSD" ? step.bond + " VUSD" : usd(step.bond)}</span>
               </span>
             )}
             {step.txHash && (
@@ -214,7 +254,7 @@ function StepRow({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-primary hover:text-primary-hover"
               >
-                tx <ExternalLink className="h-3 w-3" />
+                Transaction <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </div>
@@ -233,9 +273,14 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
   const arb = first("arb_res");
   const resolved = arb ?? final;
 
-  const disputed = !!dispute || market.state === MarketState.Disputed;
-  const overturned =
-    !!arb && propose != null && arb.outcome != null && arb.outcome !== propose.outcome;
+  const disputed = !!dispute || !!arb || !!market.disputer || market.state === MarketState.Disputed;
+  const proposedOutcome = market.receipt?.proposed_outcome ?? propose?.outcome ?? market.proposedOutcome;
+  const finalOutcome = market.receipt?.final_outcome ?? resolved?.outcome ?? market.outcome;
+  const overturned = disputed && finalOutcome != null && proposedOutcome != null && finalOutcome !== proposedOutcome;
+  const evidence = first("evidence");
+  const paired = !!evidence?.txHash && evidence.txHash === propose?.txHash
+    && evidence.ledger === propose.ledger && evidence.evidenceHash === market.evidenceHash
+    && !!market.evidenceHash;
 
   // dispute delay ("disputed in 8s")
   let disputeNote: string | undefined;
@@ -246,19 +291,18 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
 
   // resolution note (bond forfeiture)
   let resolvedNote: string | undefined;
-  if (disputed && resolved) {
+  if (disputed && finalOutcome != null && proposedOutcome != null) {
     resolvedNote = overturned
-      ? "Arbiters overturned the proposal — proposer's bond forfeited to the disputer."
-      : "Arbiters upheld the proposal — disputer's bond forfeited to the proposer.";
+      ? "The arbiter overturned the proposal. The challenger recovered the bond and earned a reward."
+      : "The arbiter upheld the proposal. The proposer recovered the bond and earned a reward.";
   }
 
   const open: Step = {
     key: "open",
-    label: "Open",
+    label: "Market created",
     reached: true,
     ts: mktNew?.ts ?? null,
     txHash: mktNew?.txHash,
-    bond: mktNew?.amount != null ? undefined : undefined,
     note: "Market opened for trading.",
   };
 
@@ -273,33 +317,35 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
     actorLabel: "Proposer",
     actor: propose?.actor ?? (market.proposer || undefined),
     bond: market.bond || undefined,
-    ts: propose?.ts ?? null,
+    ts: market.receipt ? Number(market.receipt.proposal_time) * 1000 : propose?.ts ?? (market.proposalTime.getTime() || null),
     txHash: propose?.txHash,
-    outcome: outcomeName(propose?.outcome ?? market.proposedOutcome),
+    outcome: outcomeName(proposedOutcome),
+    note: evidence ? (paired ? "Indexed evidence matches the on-chain digest." :
+      "Check the evidence event against the proposal transaction.") : undefined,
   };
 
   const disputedStep: Step = {
     key: "disputed",
-    label: disputed ? "Disputed" : "Dispute window",
-    reached: disputed,
-    dominant: true,
+    ...challengeStep(disputed, market.state === MarketState.Resolved || !!final,
+      proposedStep.ts ?? null, market.disputeWindow, dispute?.ts),
     actorLabel: "Disputer",
     actor: dispute?.actor ?? (market.disputer || undefined),
     bond: disputed ? market.bond || undefined : undefined,
-    ts: dispute?.ts ?? null,
     txHash: dispute?.txHash,
     note: disputed
       ? disputeNote
-      : "No dispute — proposal stood through the challenge window.",
+      : market.state === MarketState.Resolved ? "The challenge window closed without a dispute." : undefined,
   };
 
   const resolvedStep: Step = {
     key: "resolved",
     label: overturned ? "Resolved · Overturned" : "Resolved",
     reached: market.state === MarketState.Resolved || !!resolved,
-    ts: resolved?.ts ?? null,
+    ts: market.receipt ? Number(market.receipt.resolved_at) * 1000 : resolved?.ts ?? null,
+    actorLabel: "Arbiter",
+    actor: market.receipt?.arbiter ?? undefined,
     txHash: resolved?.txHash,
-    outcome: outcomeName(resolved?.outcome ?? market.outcome),
+    outcome: outcomeName(finalOutcome),
     note: resolvedNote,
   };
 

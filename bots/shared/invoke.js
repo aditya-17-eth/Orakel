@@ -91,7 +91,7 @@ export function buildInvokeTx(sourceAccount, contractId, method, args = []) {
  * @param {number} [opts.pollIntervalMs=1000]
  * @returns {Promise<{hash: string, returnValue: any}>}
  */
-export async function invoke(contractId, method, args = [], { signer, timeoutMs = 30000, pollIntervalMs = 1000 } = {}) {
+export async function invoke(contractId, method, args = [], { signer, beforeSubmit, timeoutMs = 30000, pollIntervalMs = 1000 } = {}) {
   if (!signer) throw new InvokeError('invoke() requires a signer keypair.', { stage: InvokeStage.BUILD });
   if (!contractId) throw new InvokeError('CONTRACT_ID is not configured.', { stage: InvokeStage.BUILD });
 
@@ -127,6 +127,10 @@ export async function invoke(contractId, method, args = [], { signer, timeoutMs 
   } catch (err) {
     throw new InvokeError(`sign/assemble failed for ${method}: ${err?.message ?? err}`, { stage: InvokeStage.SIGN, cause: err });
   }
+
+  // Persist the public transaction identifier before any bytes can reach RPC.
+  // Never retry a submission inline if the connection drops after acceptance.
+  if (beforeSubmit) await beforeSubmit(prepared.hash().toString('hex'), Number(prepared.timeBounds.maxTime));
 
   // 4. submit — on `submitServer`, which is the read server unless the network
   // splits them (mainnet's primary RPC serves reads but 403s on submission).

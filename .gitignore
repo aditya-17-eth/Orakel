@@ -5,20 +5,44 @@
 node_modules/
 .next/
 
-# Env / secrets (never commit)
-.env
-.env.local
-
 # OS / editor
 .DS_Store
 Thumbs.db
 
-# Internal docs kept local; publish only the market criteria docs
+# Internal docs kept local except historical criteria and public Valantyr materials
 docs/*
 !docs/criteria/
+!docs/valantyr/
+!docs/valantyr/**
+
+# Apply local-only rules after the documentation exception.
+docs/valantyr/**/target/
+docs/valantyr/**/node_modules/
+.env
+.env.*
+!/.env.example
+!/bots/shared/.env.example
+*.dpapi
+*.pem
+*.key
+*.log
+*.log.*
+
+# Previous recording drafts and their production tools
+/scripts/valantyr-film.ps1
+/scripts/valantyr-frames.cjs
+/docs/valantyr/13-submission/valantyr-p1.mp4
+/docs/valantyr/13-submission/valantyr-p1.vtt
+/docs/valantyr/13-submission/valantyr-rehearsal.mp4
+/docs/valantyr/13-submission/valantyr-rehearsal.vtt
+/docs/valantyr/13-submission/recording.ics
+/docs/valantyr/13-submission/scenes.md
+/docs/valantyr/13-submission/p1-scenes.md
 
 # Internal security review (kept local, not published)
 contracts/orakel-contracts/SECURITY_REVIEW.md
 
 # Indexer runtime checkpoint (local state, not source). One per network.
 bots/shared/.orakel-indexer-checkpoint*.json
+.orakel-indexer-checkpoint*.json*
+.valantyr-keeper/

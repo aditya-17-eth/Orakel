@@ -1,4 +1,4 @@
-// Display formatting helpers. Numbers are shown in JetBrains Mono in the UI.
+// Display formatting helpers. Numbers are shown in IBM Plex Mono in the UI.
 
 import { preset } from "./networks";
 
@@ -32,16 +32,19 @@ export function compactUsd(n: number): string {
 }
 
 export function shortDate(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + " UTC";
 }
 
 export function dateTime(d: Date): string {
   return d.toLocaleString("en-US", {
     month: "short",
     day: "numeric",
-    hour: "numeric",
+    hour: "2-digit",
     minute: "2-digit",
-  });
+    second: "2-digit",
+    timeZone: "UTC",
+    hourCycle: "h23",
+  }) + " UTC";
 }
 
 export function relativeTime(ms: number): string {
