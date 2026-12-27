@@ -1,515 +1,258 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Loader2 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
-import {
-  prepareTrade,
-  submitSignedTx,
-  getUsdcBalance,
-  displayYesFraction,
-  getFeeBps,
-  NoQuoteError,
-} from "@/lib/contract";
-import {
-  config,
-  DEFAULT_SLIPPAGE_BPS,
-  ASSET_LABEL as USDC_LABEL,
-} from "@/lib/stellar";
+import { prepareTrade, submitSignedTx, getUsdcBalance, displayYesFraction, getFeeBps } from "@/lib/contract";
+import { config, DEFAULT_SLIPPAGE_BPS, ASSET_LABEL } from "@/lib/stellar";
+import { IS_P1 } from "@/lib/networks";
 import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
-import { cents, usd } from "@/lib/format";
+import { cents, STELLAR_EXPERT_TX } from "@/lib/format";
 import { formatUnits, parseUnits } from "@/lib/trade-quote";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "./ui/skeleton";
+import { walletErrorMessage } from "@/lib/wallet-session";
 
-type TradeError =
-  | { kind: "wrong-network" }
-  | { kind: "wallet-locked" }
-  | { kind: "insufficient-balance"; balance: number | null }
-  | { kind: "simulation"; detail: string }
-  | { kind: "slippage" }
-  | { kind: "timeout"; hash?: string }
-  | { kind: "generic"; detail: string };
+type Phase = "idle" | "checking" | "signing" | "submitting";
+type Preview = Awaited<ReturnType<typeof prepareTrade>>;
+type Notice = { title: string; detail: string; hash?: string; kind: "error" | "confirmed" | "unknown" };
 
-const ERROR_COPY: Record<TradeError["kind"], { title: string }> = {
-  "wrong-network": { title: "Wrong network" },
-  "wallet-locked": { title: "Wallet locked" },
-  "insufficient-balance": { title: "Insufficient balance" },
-  simulation: { title: "Trade can’t be completed" },
-  slippage: { title: "Price moved" },
-  timeout: { title: "Confirmation timed out" },
-  generic: { title: "Something went wrong" },
-};
+const SLIPPAGE_LABEL = DEFAULT_SLIPPAGE_BPS / 100 + "%";
+const asset = ASSET_LABEL === "test VUSD" ? "VUSD" : ASSET_LABEL;
+const formatAmount = (raw: bigint) => formatUnits(raw) + " " + asset;
 
-// The asset label follows the selected deployment.
-const SLIPPAGE_LABEL = `${(DEFAULT_SLIPPAGE_BPS / 100).toFixed(
-  DEFAULT_SLIPPAGE_BPS % 100 === 0 ? 0 : 2
-)}%`;
-
-/**
- * The contract's `SlippageExceeded = 20` revert, which Soroban surfaces as
- * `Error(Contract, #20)` inside the simulation error string.
- */
-const SLIPPAGE_EXCEEDED_CODE = 20;
-function isSlippageRevert(message: string): boolean {
-  const m = /Error\(Contract,\s*#(\d+)\)/.exec(message);
-  return m ? Number(m[1]) === SLIPPAGE_EXCEEDED_CODE : false;
-}
-
-function errorMessage(e: TradeError): string {
-  switch (e.kind) {
-    case "wrong-network":
-      return "Your wallet is on the wrong network. Switch networks in your wallet and try again.";
-    case "wallet-locked":
-      return "Your wallet is locked. Unlock it, then submit the order again.";
-    case "insufficient-balance":
-      return e.balance != null
-        ? `You have ${e.balance.toFixed(7)} ${USDC_LABEL}. This order exceeds the available balance.`
-        : `You don’t have enough ${USDC_LABEL} for this order.`;
-    case "simulation":
-      return `The network rejected the trade: ${e.detail}`;
-    case "slippage":
-      return `The price moved by more than ${SLIPPAGE_LABEL} while the order was being prepared, so it was not filled. Try again to get a fresh quote.`;
-    case "timeout":
-      return "The network didn’t confirm in time. Check your wallet history before retrying.";
-    case "generic":
-      return e.detail;
-  }
-}
-
-export function TradePanel({
-  market,
-  position,
-  onTraded,
-}: {
+export function TradePanel({ initialSide = "yes", market, position, onTraded }: {
+  initialSide?: "yes" | "no";
   market: ParsedMarket;
   position?: ParsedPosition | null;
   onTraded?: () => void;
 }) {
-  const { connected, connecting, connect, signTransaction, getWalletNetwork, address } =
-    useWallet();
+  const { connected, ready, connecting, connect, signTransaction, getWalletNetwork, address } = useWallet();
   const [mode, setMode] = useState<"buy" | "sell">("buy");
-  const [side, setSide] = useState<"yes" | "no">("yes");
+  const [side, setSide] = useState<"yes" | "no">(initialSide);
   const [amount, setAmount] = useState("");
-  const [phase, setPhase] = useState<"idle" | "checking" | "signing" | "submitting">(
-    "idle"
-  );
-  const [error, setError] = useState<TradeError | null>(null);
-  const [feeBps, setFeeBps] = useState<number | null>(null);
-
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [fees, setFees] = useState<Awaited<ReturnType<typeof getFeeBps>>>(null);
+  const [balanceRead, setBalanceRead] = useState<{ address: string; value: number | null } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(0);
+  const inFlight = useRef(false);
   const yes = displayYesFraction(market);
   const price = side === "yes" ? yes : 1 - yes;
   const input = parseUnits(amount);
-  const quoteKey = [address, market.id, mode, side, input, market.yesReserve, market.noReserve].join("/");
-  type Preview = Awaited<ReturnType<typeof prepareTrade>>;
+  const held = position?.raw[side] ?? 0n;
+  const balance = balanceRead?.address === address ? balanceRead.value : undefined;
+  const overSell = mode === "sell" && input != null && input > held;
+  const overBalance = mode === "buy" && input != null && balance != null && Number(formatUnits(input)) > balance;
+  const tradeable = market.state === MarketState.Open && (now === 0 || now < market.lockTime.getTime());
+  const busy = phase !== "idle";
+  const uncertain = notice?.kind === "unknown";
+  const quoteKey = [address, market.id, mode, side, input, market.yesReserve, market.noReserve, revision].join("/");
   const [result, setResult] = useState<{ key: string; preview?: Preview; problem?: string } | null>(null);
   const current = result?.key === quoteKey ? result : null;
-  const [now, setNow] = useState(0);
   const preview = current?.preview && now < current.preview.validUntil ? current.preview : undefined;
-  const amountNum = Number(amount) || 0;
-  // Fees are taken from the input (protocol + LP); the rest is invested.
-  const feeAmount = feeBps != null ? (amountNum * feeBps) / 10000 : 0;
-  const held = position?.raw[side] ?? 0n;
-  const overSell = mode === "sell" && input != null && input > held;
+  const fee = input != null && fees && mode === "buy"
+    ? input * BigInt(fees.protocolBps) / 10000n + input * BigInt(fees.lpBps) / 10000n : null;
 
-  // Read the clock in an effect (not during render) to keep render pure.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    getFeeBps()
-      .then((f) => setFeeBps(f ? f.totalBps : null))
-      .catch(() => setFeeBps(null));
-  }, []);
-  const tradeable =
-    market.state === MarketState.Open &&
-    (now === 0 || now < market.lockTime.getTime());
-  const busy = phase !== "idle";
+    let cancelled = false;
+    getFeeBps().then(value => { if (!cancelled) setFees(value); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [revision]);
 
-  // Sign exactly the simulated envelope displayed to the trader. Ignore
-  // late results if the wallet, amount, side or market changed during RPC.
   useEffect(() => {
-    if (!address || !connected || !input || !tradeable || overSell || busy) return;
+    if (!address) return;
+    let cancelled = false;
+    getUsdcBalance(address).then(value => { if (!cancelled) setBalanceRead({ address, value }); });
+    return () => { cancelled = true; };
+  }, [address, revision]);
+
+  // Quotes are keyed by wallet, market, side, quantity and reserves. The
+  // exact guarded envelope displayed here is the one submitted for signature.
+  useEffect(() => {
+    if (!address || !connected || !input || !tradeable || overSell || overBalance || busy || uncertain) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       try {
         const fresh = await prepareTrade(mode, address!, market.id, input!, side === "yes");
         if (!cancelled) setResult({ key: quoteKey, preview: fresh });
-      } catch (e) {
-        if (!cancelled) setResult({ key: quoteKey, problem: cleanSimError(String(e)) });
+      } catch (error) {
+        if (!cancelled) setResult({ key: quoteKey, problem: walletErrorMessage(error).replace(/^.*simulation failed:\s*/i, "").slice(0, 160) });
       }
       if (!cancelled) timer = setTimeout(refresh, 30000);
     }
     timer = setTimeout(refresh, 350);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [address, connected, input, mode, side, market.id, quoteKey, tradeable, overSell, busy]);
+  }, [address, connected, input, mode, side, market.id, quoteKey, tradeable, overSell, overBalance, busy, uncertain]);
 
-  const buttonLabel =
-    phase === "checking"
-      ? "Checking…"
-      : phase === "signing"
-        ? "Awaiting signature…"
-        : phase === "submitting"
-          ? "Submitting…"
-          : `${mode === "buy" ? "Buy" : "Sell"} ${side === "yes" ? "Yes" : "No"} · ${cents(price)}`;
+  function updateAmount(value: string) {
+    setAmount(value);
+    if (!uncertain) setNotice(null);
+  }
 
-  async function handleBuy() {
-    if (!connected || !address) return;
-    if (amountNum <= 0) return;
-    setError(null);
-
+  async function submit() {
+    if (inFlight.current || !address || !connected || !input || !preview || overSell || overBalance || !tradeable || uncertain) return;
+    inFlight.current = true;
+    setNotice(null);
+    setPhase("checking");
+    let submitted = false;
     try {
-      // 1) network
-      setPhase("checking");
-      const net = await getWalletNetwork();
-      if (net !== config.networkPassphrase) {
-        setError({ kind: "wrong-network" });
-        return;
+      if (await getWalletNetwork() !== config.networkPassphrase) throw new Error("Switch your wallet to the app's network before trading.");
+      if (mode === "buy") {
+        const available = await getUsdcBalance(address);
+        if (available == null) throw new Error("Could not verify your balance. Refresh and try again.");
+        if (available < Number(formatUnits(input))) throw new Error("This order exceeds your available balance.");
       }
-
-      // 2) balance
-      const balance = await getUsdcBalance(address);
-      if (balance != null && balance < amountNum) {
-        setError({ kind: "insufficient-balance", balance });
-        return;
+      if (Date.now() >= preview.validUntil || Date.now() >= market.lockTime.getTime()) {
+        throw new Error("The quote or trading window expired. Review a fresh quote.");
       }
-
-      // 3) build + simulate
-      let xdr: string;
-      try {
-        if (!preview || Date.now() >= preview.validUntil) throw new NoQuoteError();
-        xdr = preview.xdr;
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
-          setError({ kind: "slippage" });
-        } else if (/simulation/i.test(msg)) {
-          setError({ kind: "simulation", detail: cleanSimError(msg) });
-        } else {
-          setError({ kind: "generic", detail: msg });
-        }
-        return;
-      }
-
-      // 4) sign
       setPhase("signing");
-      let signedXdr: string;
-      try {
-        signedXdr = await signTransaction(xdr);
-      } catch (e) {
-        const msg = (e instanceof Error ? e.message : String(e)).toLowerCase();
-        if (/reject|denied|declin|cancel/.test(msg)) {
-          toast.message("Order cancelled");
-          return;
-        }
-        setError({ kind: "wallet-locked" });
-        return;
-      }
-
-      // 5) submit + confirm
+      const signed = await signTransaction(preview.xdr);
       setPhase("submitting");
-      try {
-        const { hash } = await submitSignedTx(signedXdr);
-        toast.success(`Order filled · ${hash.slice(0, 8)}…`);
-        setAmount("");
-        onTraded?.();
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (/timed out|timeout/i.test(msg)) {
-          const hash = msg.match(/hash:\s*([0-9a-f]+)/i)?.[1];
-          setError({ kind: "timeout", hash });
-        } else {
-          setError({ kind: "generic", detail: msg });
-        }
+      submitted = true;
+      const { hash } = await submitSignedTx(signed);
+      toast.success("Trade confirmed");
+      setNotice({ kind: "confirmed", title: "Trade confirmed", detail: "Refreshing market and wallet balances.", hash });
+      setAmount("");
+      onTraded?.();
+    } catch (error) {
+      const message = walletErrorMessage(error);
+      if (!submitted && /reject|denied|declin|cancel/i.test(message)) {
+        toast.message("Order cancelled");
+      } else if (submitted && !/^Transaction failed:/i.test(message)) {
+        const hash = message.match(/hash:\s*([a-f0-9]{64})/i)?.[1];
+        setNotice({ kind: "unknown", title: "Confirmation unavailable", detail: "Check your wallet history before sending another order.", hash });
+      } else {
+        const slippage = /Error\(Contract,\s*#20\)/.test(message);
+        setNotice({ kind: "error", title: slippage ? "Price moved" : "Trade unavailable",
+          detail: slippage ? "The order exceeded your slippage limit. Review a fresh quote." : message.slice(0, 200) });
       }
     } finally {
+      inFlight.current = false;
       setResult(null);
       setPhase("idle");
+      setRevision(n => n + 1);
     }
   }
 
-  async function handleSell() {
-    if (!connected || !address) return;
-    if (!input || overSell) return;
-    setError(null);
-    try {
-      setPhase("checking");
-      const net = await getWalletNetwork();
-      if (net !== config.networkPassphrase) {
-        setError({ kind: "wrong-network" });
-        return;
-      }
-
-      let xdr: string;
-      try {
-        if (!preview || Date.now() >= preview.validUntil) throw new NoQuoteError();
-        xdr = preview.xdr;
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
-          setError({ kind: "slippage" });
-        } else if (/simulation/i.test(msg)) {
-          setError({ kind: "simulation", detail: cleanSimError(msg) });
-        } else {
-          setError({ kind: "generic", detail: msg });
-        }
-        return;
-      }
-
-      setPhase("signing");
-      let signedXdr: string;
-      try {
-        signedXdr = await signTransaction(xdr);
-      } catch (e) {
-        const msg = (e instanceof Error ? e.message : String(e)).toLowerCase();
-        if (/reject|denied|declin|cancel/.test(msg)) {
-          toast.message("Order cancelled");
-          return;
-        }
-        setError({ kind: "wallet-locked" });
-        return;
-      }
-
-      setPhase("submitting");
-      try {
-        const { hash } = await submitSignedTx(signedXdr);
-        toast.success(`Sold · ${hash.slice(0, 8)}…`);
-        setAmount("");
-        onTraded?.();
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (/timed out|timeout/i.test(msg)) {
-          const hash = msg.match(/hash:\s*([0-9a-f]+)/i)?.[1];
-          setError({ kind: "timeout", hash });
-        } else {
-          setError({ kind: "generic", detail: msg });
-        }
-      }
-    } finally {
-      setResult(null);
-      setPhase("idle");
-    }
-  }
-
-  const submitDisabled = busy || !input || !preview || now >= preview.validUntil || overSell;
-  const unit = mode === "buy" ? "shares" : USDC_LABEL;
+  const sideName = side === "yes" ? "Yes" : "No";
+  const outputUnit = mode === "buy" ? "shares" : asset;
+  const quoteText = (value: bigint | undefined) => value === undefined ? "—" : formatUnits(value) + " " + outputUnit;
+  const quotePending = connected && !!input && !preview && !current?.problem && !overSell && !overBalance && tradeable && !uncertain;
+  const buttonLabel = phase === "checking" ? "Checking order…" : phase === "signing" ? "Awaiting signature…" : phase === "submitting" ? "Confirming on Stellar…" : (mode === "buy" ? "Buy " : "Sell ") + sideName;
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-5">
-      <div className="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
-        Order
-      </div>
-
-      {/* Buy / Sell mode */}
-      <div className="mb-4 flex rounded-lg border border-border bg-background p-1">
-        {(["buy", "sell"] as const).map((m) => (
-          <button
-            key={m}
-            aria-pressed={mode === m}
-            disabled={busy}
-            onClick={() => {
-              setMode(m);
-              setAmount("");
-              setError(null);
-            }}
-            className={cn(
-              "flex-1 rounded-md py-1.5 text-center font-mono text-[12px] uppercase tracking-wide transition-colors",
-              mode === m
-                ? "bg-surface-raised text-foreground"
-                : "text-muted-fg hover:text-secondary-fg"
-            )}
-          >
-            {m}
+    <section id="trade-order" aria-labelledby="trade-heading" className="scroll-mt-24 rounded-lg border bg-card p-4 sm:p-5">
+      <h2 id="trade-heading" className="text-xl font-bold tracking-tight">Trade</h2>
+      <div role="group" aria-label="Order type" className="mt-4 grid grid-cols-2 gap-1 rounded-md border bg-background p-1">
+        {(["buy", "sell"] as const).map(value => (
+          <button key={value} type="button" aria-pressed={mode === value} disabled={busy || uncertain}
+            onClick={() => { setMode(value); updateAmount(""); }}
+            className={cn("min-h-11 rounded-md text-sm font-bold capitalize transition-colors",
+              mode === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+            {value}
           </button>
         ))}
       </div>
-
-      {/* YES / NO toggle */}
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        {(["yes", "no"] as const).map((s) => {
-          const active = side === s;
-          const p = s === "yes" ? yes : 1 - yes;
-          return (
-            <button
-              key={s}
-              aria-pressed={active}
-              disabled={busy}
-              onClick={() => setSide(s)}
-              className={cn(
-                "rounded-lg border py-3 text-center transition-colors",
-                active
-                  ? s === "yes"
-                    ? "border-[color:var(--yes)]/50 bg-[color:var(--yes)]/12"
-                    : "border-[color:var(--no)]/50 bg-[color:var(--no)]/12"
-                  : "border-border-strong hover:border-muted-fg"
-              )}
-            >
-              <div className="font-mono text-[11px] uppercase tracking-wide text-muted-fg">
-                {mode} {s}
-              </div>
-              <div
-                className={cn(
-                  "font-mono text-lg font-semibold",
-                  s === "yes" ? "text-yes" : "text-no"
-                )}
-              >
-                {cents(p)}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Amount */}
-      <div className="mb-1.5 flex items-center justify-between">
-        <label htmlFor="order-quantity" className="font-mono text-[11px] uppercase tracking-wide text-dim">
-          {mode === "buy" ? `Amount (${USDC_LABEL})` : "Shares to sell"}
-        </label>
-        {mode === "sell" && (
-          <button
-            disabled={busy}
-            onClick={() => {
-              setAmount(held > 0n ? formatUnits(held) : "");
-              setError(null);
-            }}
-            className="font-mono text-[11px] text-primary hover:text-primary-hover"
-          >
-            Max {formatUnits(held)}
+      <div role="group" aria-label="Outcome" className="mt-4 grid grid-cols-2 gap-3">
+        {(["yes", "no"] as const).map(value => (
+          <button key={value} type="button" aria-pressed={side === value} disabled={busy || uncertain}
+            onClick={() => { setSide(value); if (mode === "sell") updateAmount(""); else setNotice(null); }}
+            className={cn("flex min-h-[68px] items-center justify-between gap-2 rounded-md border bg-background px-3 text-left text-sm font-bold transition-colors",
+              side === value ? "border-primary ring-2 ring-primary/30" : "hover:border-primary")}>
+            <span className={value === "yes" ? "text-yes" : "text-no"}>{value === "yes" ? "Yes" : "No"}</span>
+            <span className="text-lg tabular-nums">{cents(value === "yes" ? yes : 1 - yes)}</span>
           </button>
-        )}
+        ))}
       </div>
-      <div className="mb-4 flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center rounded-lg border border-border-strong bg-background px-3">
-          {mode === "buy" && USDC_LABEL !== "test VUSD" && <span className="font-mono text-sm text-dim">$</span>}
-          <input
-            id="order-quantity"
-            inputMode="decimal"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setError(null);
-            }}
-            disabled={!tradeable || busy}
-            className="min-w-0 w-full bg-transparent px-2 py-2.5 font-mono text-sm text-foreground placeholder:text-dim focus:outline-none disabled:opacity-50"
-          />
-        </div>
-        <div className="w-[92px] rounded-lg border border-border-strong bg-background px-2 py-2.5 text-center font-mono text-xs text-muted-fg">
-          {mode === "buy" ? USDC_LABEL : "shares"}
-        </div>
-      </div>
-
-      {/* Breakdown */}
-      <div className="mb-4 space-y-2 font-mono text-[12px]">
-        <Line label="Spot price" value={cents(price)} />
-        <div role="status">
-          <Line label="Simulated output" value={preview ? formatUnits(preview.quoted) + " " + unit : "—"} />
-          <Line label="Minimum received" value={preview ? formatUnits(preview.minOut) + " " + unit : "—"} />
-          {amount && !input && <p className="mt-2 text-warning">Enter a positive amount with up to seven decimal places.</p>}
-          {connected && tradeable && input && !overSell && !preview && (
-            <p className="break-words text-muted-fg">{current?.problem ?? "Requesting a quote…"}</p>
+      <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
+          <label htmlFor="order-quantity" className="font-bold">{mode === "buy" ? "Amount" : "Shares to sell"}</label>
+          {mode === "sell" ? (
+            <button type="button" disabled={busy || uncertain || held === 0n} className="font-medium text-brand-link disabled:opacity-60" onClick={() => updateAmount(formatUnits(held))}>Max {formatUnits(held)}</button>
+          ) : connected && (
+            <span className="text-xs tabular-nums text-muted-foreground">{balance === undefined ? "Checking balance…" : balance === null ? "Balance unavailable" : "Available " + balance.toLocaleString("en-US", { maximumFractionDigits: 7 }) + " " + asset}</span>
           )}
         </div>
-        {preview && now > 0 && !busy && <p className="text-xs text-primary">Quote valid for {Math.ceil((preview.validUntil - now) / 1000)}s · Refreshes automatically</p>}
-        {mode === "buy" ? (
-          <>
-            {feeBps != null && (
-              <Line
-                label={`Est. fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
-                value={input ? (USDC_LABEL === "test VUSD" ? feeAmount.toFixed(7) + " VUSD" : usd(feeAmount)) : "—"}
-              />
-            )}
-            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
-            <div className="h-px bg-border" />
-            <div className="flex flex-wrap justify-between gap-2 [overflow-wrap:anywhere]">
-              <span className="text-secondary-fg">Potential payout</span>
-              <span className="font-semibold text-yes">
-                {preview ? formatUnits(preview.quoted) + " " + USDC_LABEL : "—"}
-              </span>
-            </div>
-          </>
+        <div className="flex min-h-14 items-center gap-2 rounded-md border bg-background px-3 focus-within:ring-2 focus-within:ring-ring">
+          <input id="order-quantity" inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount}
+            onChange={e => updateAmount(e.target.value)} disabled={!tradeable || busy || uncertain}
+            className="min-w-0 flex-1 bg-transparent text-2xl font-bold tabular-nums outline-none placeholder:text-muted-foreground disabled:opacity-60"/>
+          <span className="shrink-0 text-sm font-medium text-muted-foreground">{mode === "buy" ? asset : "shares"}</span>
+        </div>
+        {mode === "buy" && <div className="mt-2 grid grid-cols-3 gap-2">
+          {[1, 5, 10].map(value => <button key={value} type="button" disabled={busy || uncertain || !tradeable}
+            onClick={() => updateAmount(String(value))} className="min-h-10 rounded-md border bg-background text-sm font-bold hover:border-primary disabled:opacity-60">{value} {asset}</button>)}
+        </div>}
+        <p className="mt-2 min-h-5 text-xs text-warning" role="status">
+          {amount && !input ? "Enter a positive number with up to seven decimals." : overSell ? "You do not hold enough " + sideName + " shares." : overBalance ? "This exceeds your available balance." : ""}
+        </p>
+        {IS_P1 && mode === "buy" && connected && balance != null && (balance === 0 || overBalance) && (
+          <Link className="inline-flex min-h-9 items-center text-sm font-bold text-brand-link hover:underline" href="/faucet">Get test VUSD</Link>
+        )}
+      </div>
+
+      <div className="mt-2 rounded-lg border bg-background p-3" aria-live="polite">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold">Execution quote</h3>
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            {preview ? <><Clock3 size={13}/> {Math.max(0, Math.ceil((preview.validUntil - (now || preview.validUntil - 45000)) / 1000))}s</> : quotePending ? "Updating…" : "—"}
+          </span>
+        </div>
+        <dl className="space-y-2 text-sm tabular-nums">
+          <Line label="Spot price" value={cents(price)}/>
+          <div className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{mode === "buy" ? "Estimated shares" : "Estimated proceeds"}</dt>
+            <dd className="text-right font-bold">{quotePending ? <Skeleton className="inline-block h-4 w-20"/> : quoteText(preview?.quoted)}</dd>
+          </div>
+          <Line label="Minimum received" value={quoteText(preview?.minOut)}/>
+          <Line label={fees ? "Market fee (" + (fees.totalBps / 100) + "%)" : "Market fee"}
+            value={mode === "buy" ? fee != null ? formatAmount(fee) : "—" : fees ? "Included in proceeds" : "Unavailable"}/>
+          <Line label="Network fee" value={preview ? formatUnits(BigInt(preview.feeStroops)) + " XLM" : "—"}/>
+          <Line label="Max slippage" value={SLIPPAGE_LABEL}/>
+        </dl>
+        <p className="mt-2 min-h-5 text-xs text-muted-foreground">
+          {current?.problem ? "Quote unavailable: " + current.problem : !connected ? "Connect a wallet to request a near-real-time quote." : "Minimum output is enforced by the contract."}
+        </p>
+      </div>
+
+      {mode === "buy" && <div className="mt-3 rounded-lg bg-muted p-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-bold">
+          <span>Payout if {sideName} wins</span><span className="text-yes tabular-nums">{preview ? formatAmount(preview.quoted) : "—"}</span>
+        </div>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">If the other outcome wins, you may lose the full order amount. Network fees are separate.</p>
+      </div>}
+
+      {notice && <div role="status" className={cn("mt-3 rounded-md border p-3 text-sm", notice.kind === "confirmed" ? "border-yes/30 bg-yes/8" : "border-warning/40 bg-warning/5")}>
+        <div className="flex items-center gap-2 font-bold">{notice.kind === "confirmed" ? <CheckCircle2 size={16} className="text-yes"/> : <AlertTriangle size={16} className="text-warning"/>}{notice.title}</div>
+        <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">{notice.detail}</p>
+        {notice.hash && <a href={STELLAR_EXPERT_TX(notice.hash)} target="_blank" rel="noreferrer" className="mt-1 inline-flex text-xs font-bold text-brand-link hover:underline">View transaction ↗</a>}
+        {uncertain && <button className="mt-2 block min-h-10 rounded-md border px-3 text-xs font-bold" onClick={() => { setNotice(null); setRevision(n => n + 1); }}>I&apos;ve checked my wallet history</button>}
+      </div>}
+      <div className="mt-4">
+        {!tradeable ? <p className="rounded-md border p-3 text-center text-sm text-muted-foreground">Trading closed for this market</p> : !ready ? <Skeleton className="h-12 w-full"/> : !connected ? (
+          <button type="button" onClick={() => void connect().catch(() => toast.error("Wallet connection unavailable."))} disabled={connecting}
+            className="min-h-12 w-full rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">{connecting ? "Connecting…" : "Connect wallet to trade"}</button>
         ) : (
-          <>
-            <Line label="You hold" value={`${formatUnits(held)} sh`} />
-            {feeBps != null && (
-              <Line
-                label={`Est. fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
-                value="from proceeds"
-              />
-            )}
-            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
-            <div className="h-px bg-border" />
-            <div className="flex flex-wrap justify-between gap-2 [overflow-wrap:anywhere]">
-              <span className="text-secondary-fg">Simulated proceeds</span>
-              <span className="font-semibold text-foreground">
-                {preview ? formatUnits(preview.quoted) + " " + USDC_LABEL : "—"}
-              </span>
-            </div>
-          </>
+          <button type="button" onClick={() => void submit()} disabled={busy || !input || !preview || overSell || overBalance || uncertain}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary-hover disabled:opacity-60">
+            {busy && <Loader2 className="size-4 motion-safe:animate-spin"/>}{buttonLabel}
+          </button>
         )}
       </div>
-
-      {error && <ErrorBox error={error} />}
-
-      {!tradeable ? (
-        <div className="rounded-lg border border-border-strong bg-surface-raised/40 py-3 text-center font-mono text-[12px] text-muted-fg">
-          Trading closed for this market
-        </div>
-      ) : !connected ? (
-        <button
-          onClick={() => void connect().catch(() => toast.error("Wallet connection cancelled or unavailable."))}
-          disabled={connecting}
-          className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
-        >
-          {connecting ? "Connecting…" : "Connect wallet to trade"}
-        </button>
-      ) : (
-        <>
-          <button
-            onClick={() => void (mode === "buy" ? handleBuy() : handleSell())}
-            disabled={submitDisabled}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {buttonLabel}
-          </button>
-          {overSell && (
-            <p className="mt-2 text-center font-mono text-[11px] text-no">
-              You only hold {formatUnits(held)} {side} shares.
-            </p>
-          )}
-        </>
-      )}
-    </div>
+    </section>
   );
 }
 
 function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere]">
-      <span className="text-muted-fg">{label}</span>
-      <span className="text-foreground">{value}</span>
-    </div>
-  );
-}
-
-function ErrorBox({ error }: { error: TradeError }) {
-  return (
-    <div className="mb-4 rounded-lg border border-[color:var(--no)]/40 bg-[color:var(--no)]/8 p-3">
-      <div className="flex items-center gap-2 text-no">
-        <AlertTriangle className="h-4 w-4 shrink-0" />
-        <span className="text-[13px] font-semibold">{ERROR_COPY[error.kind].title}</span>
-      </div>
-      <p className="mt-1 text-[12px] leading-relaxed text-secondary-fg">
-        {errorMessage(error)}
-      </p>
-    </div>
-  );
-}
-
-function cleanSimError(msg: string): string {
-  return msg.replace(/^.*simulation failed:\s*/i, "").slice(0, 160) || "unknown reason";
+  return <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">{label}</dt><dd className="text-right font-medium">{value}</dd></div>;
 }

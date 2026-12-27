@@ -1,0 +1,10 @@
+{
+  "name": "valantyr-smart-account",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "smart-account-kit": "0.11.1"
+  }
+}

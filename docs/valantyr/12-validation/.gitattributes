@@ -3,3 +3,4 @@ evidence/*.json -text
 criteria/*.json -text
 receipts/*.json -text
 runs/*.json -text
+listings/*.json -text

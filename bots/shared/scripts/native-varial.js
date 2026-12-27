@@ -16,9 +16,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 const [step, proof] = process.argv.slice(2);
 const r = JSON.parse(readFileSync(join(publicRoot, 'runs/p1.json')));
 const { accounts: roles, contract, token } = r;
-const folder = fileURLToPath(new URL('../../../target/valantyr-native-3/', import.meta.url));
+const liquidityOnly = proof === '--lp4';
+const repeatFull = proof === '--full5';
+const existingWallet = liquidityOnly || repeatFull;
+const id = repeatFull ? 5 : liquidityOnly ? 4 : 3;
+const folder = fileURLToPath(new URL('../../../target/valantyr-native-'+id+'/', import.meta.url));
 const origin = 'https://soroban-testnet.stellar.org';
-const id = 3, marketId = u64(id);
+const marketId = u64(id);
 const asset = new Asset('VUSD', roles.issuer);
 // Limit the maximum envelope fee for the isolated P1 accounts only.
 // Protocol 30 resource bids can exceed the final charge by several test XLM.
@@ -77,7 +81,7 @@ async function planned(feed) {
   assert(stamp<=now() && now()-stamp<900, 'No fresh Reflector observation');
   const tick = await priceAt('BTC',stamp,feed.oracle,feed.resolution);
   assert(tick && tick.price===last.price);
-  const time = Math.ceil((now()+1200)/300)*300;
+  const time = Math.ceil((now()+(repeatFull ? 1800 : liquidityOnly ? 900 : 1200))/300)*300;
   const level = ((tick.price + 250n*10n**14n)/(500n*10n**14n))*500n;
   const date = new Date(time*1000).toISOString().slice(0,19).replace('T',' ');
   const spec = {id,question:'Will BTC/USD be at or above $'+level+' at '+date+' UTC?',
@@ -165,15 +169,38 @@ async function api(path) {
   return value;
 }
 async function observed(wallet,final) {
-  const {events}=await api('markets/3/timeline');
+  const {events}=await api('markets/'+id+'/timeline');
   const {activity}=await api('portfolio/'+wallet+'/activity');
-  const {points,totalVolume}=await api('markets/3/trades?range=ALL');
-  const mine=activity.filter(e=>String(e.marketId)==='3');
+  const {points,totalVolume}=await api('markets/'+id+'/trades?range=ALL');
+  const mine=activity.filter(e=>String(e.marketId)===String(id));
   const actions=events.filter(e=>e.actor===wallet);
+  const history={events:events.length,portfolio:mine.length,trades:points.length,volumeRaw:Math.round(totalVolume*1e7)};
   assert.deepEqual(actions.map(e=>e.txHash).sort(),mine.map(e=>e.txHash).sort(),'Hosted portfolio has not caught up');
   assert.deepEqual(points.map(e=>e.txHash),events.filter(e=>['buy','sell'].includes(e.name)).map(e=>e.txHash));
-  if(final){
-    const orders=[['buy',true,200000000n],['buy',false,100000000n],['sell',true,20000000n],
+  if(final && liquidityOnly){
+    assert.equal(events.length,9);
+    assert.deepEqual(events.slice(0,6).map(e=>e.name),['mkt_new','liq_add','liq_rem','propose','evidence','final']);
+    assert.deepEqual(actions.slice(0,2).map(e=>e.name),['liq_add','liq_rem']);
+    // Burning one LP unit returns a pair of outcome shares, redeemed separately.
+    assert.deepEqual(actions.slice(2).map(e=>e.name).sort(),['claim','claim_lp']);
+    assert.deepEqual(actions.map(e=>e.amount ?? e.lpSharesBurned),[5,1,...actions.slice(2).map(e=>e.name==='claim'?1:4)]);
+    assert.equal(events[8].actor,roles.admin);
+    assert.equal(events[8].name,'claim_lp');
+    assert.equal(events[8].amount,99.9999);
+    assert.equal(new Set(events.map(e=>e.txHash)).size,8);
+    assert.equal(events[4].evidenceHash,load('evidence').hash);
+    const methods=['add_liquidity','remove_liquidity',...actions.slice(2).map(e=>e.name)];
+    for (const [i,event] of actions.entries()) {
+      const result=await txInfo(event.txHash);
+      assert(result && result.ledger===event.ledger && result.tx.source===wallet);
+      const fn=result.tx.operations[0].func.invokeContract();
+      assert.equal(Address.fromScAddress(fn.contractAddress()).toString(),contract);
+      assert.equal(fn.functionName().toString(),methods[i]);
+      const args=fn.args().map(v=>scValToNative(v));
+      assert.deepEqual(args,i>=2?[4n,wallet]:[4n,wallet,i===0?50000000n:10000000n]);
+    }
+  } else if(final){
+    const orders=[['buy',true,repeatFull?20000000n:200000000n],['buy',false,repeatFull?20000000n:100000000n],['sell',true,repeatFull?5000000n:20000000n],
       ['add_liquidity',50000000n],['remove_liquidity',10000000n]];
     assert.equal(actions.length,7);
     assert.deepEqual(actions.slice(5).map(a=>a.name).sort(),['claim','claim_lp']);
@@ -196,13 +223,44 @@ async function observed(wallet,final) {
     const rows=await api('leaderboard');
     const rank=rows.rows?.find(row=>row.wallet===wallet);
     assert(rank && rank.trades>=3 && BigInt(rank.volume)>=BigInt(Math.round(totalVolume*1e7)));
+    if (repeatFull) {
+      const [traderClaim, walletLpClaim] = actions.slice(5);
+      assert.equal(traderClaim.name, 'claim');
+      assert.equal(walletLpClaim.name, 'claim_lp');
+      const seedClaim = events.find(e=>e.name==='claim_lp' && e.actor===roles.admin);
+      assert.equal(seedClaim?.txHash,load('tx-claim-seed').hash);
+      const payoutRaw = event => BigInt(Math.round(event.amount * 1e7));
+      const preclaim = load('preclaim');
+      const receipt = load('receipt');
+      assert.equal(payoutRaw(traderClaim), BigInt(receipt.final_outcome === 0 ? preclaim.yes : preclaim.no));
+      const pool = BigInt(receipt.initial_pool_payout);
+      const walletLp = BigInt(preclaim.lp);
+      const adminLp = BigInt(preclaim.seedLp);
+      const totalLp = BigInt(preclaim.totalLp);
+      assert.equal(payoutRaw(walletLpClaim), pool * walletLp / totalLp);
+      assert.equal(payoutRaw(seedClaim), (pool - payoutRaw(walletLpClaim)) * adminLp / (totalLp - walletLp));
+      history.claims = {
+        trader: { hash: traderClaim.txHash, ledger: traderClaim.ledger, raw: String(payoutRaw(traderClaim)) },
+        lp: { hash: walletLpClaim.txHash, ledger: walletLpClaim.ledger, raw: String(payoutRaw(walletLpClaim)) },
+        seed: { hash: seedClaim.txHash, ledger: seedClaim.ledger, raw: String(payoutRaw(seedClaim)) },
+        residualRaw: String(pool - payoutRaw(walletLpClaim) - payoutRaw(seedClaim)),
+      };
+    }
   }
-  return {events:events.length,portfolio:mine.length,trades:points.length,volumeRaw:Math.round(totalVolume*1e7)};
+  return history;
 }
 async function run() {
+  if(existingWallet)assert(!['trustline','fund','baseline'].includes(step));
   const {protocol,count,feed}=await preflight();
+  const existing = existingWallet ? await trustline('d877af4ef709623692cacda9e458c2c695bd14c4fb82271aa8b97d8ff44b269c') : null;
+  if(existingWallet && ['preflight','create'].includes(step)){
+    assert.equal(count,id);
+    assert.equal(await cash(existing),550297744n);
+    assert.equal((await api('markets/'+(id-1)+'/timeline')).events.length,repeatFull?5:9);
+    console.log('Verified prior Varial account',existing.slice(0,4)+'…'+existing.slice(-4),'55.0297744 VUSD');
+  }
   if(step==='preflight') {
-    assert.equal(count,id,'Market 3 already exists. No new market will be created.');
+    assert.equal(count,id,'Unexpected next market ID. No new market will be created.');
     const plan=await planned(feed);
     const history=await api('markets/2/timeline');
     assert.equal(history.events.length,12);
@@ -218,7 +276,7 @@ async function run() {
     console.log('Confirmed separate Varial trustline. No funding sent.');
     return;
   }
-  const wallet=await trustline(load('trust').hash);
+  const wallet=existing ?? await trustline(load('trust').hash);
   if(step==='baseline'){
     assert.equal(count,id,'Unexpected market count before wallet rehearsal');
     const [balance,position,lp,history]=await Promise.all([cash(wallet),
@@ -241,10 +299,12 @@ async function run() {
   }
   if(step==='create') {
     assert.equal(count,id);
-    assert(existsSync(path('tx-fund')));
-    assert.equal(load('baseline-500000000').market,id);
+    if(!existingWallet){
+      assert(existsSync(path('tx-fund')));
+      assert.equal(load('baseline-500000000').market,id);
+    }
     const before=await balances(wallet);
-    assert.equal(before.wallet,'500000000');
+    assert.equal(before.wallet,existingWallet?'550297744':'500000000');
     const {spec,rules,op}=await planned(feed);
     const file=await saveBytes('criteria',serialize(rules));
     assert.equal('sha256:'+digest(readFileSync(file)),spec.criteria_ref);
@@ -291,6 +351,12 @@ async function run() {
     assert.equal(resolved.state,3);
     assert.equal(resolved.outcome,m.proposed_outcome);
     save('receipt',await read(contract,'get_resolution_receipt',[marketId]));
+    if (repeatFull) {
+      const [position, lp, seedLp, walletCash] = await Promise.all([
+        read(contract,'get_user_position',[marketId,addr(wallet)]), getLp(wallet), getLp(roles.admin), cash(wallet),
+      ]);
+      save('preclaim',{...position,lp,seedLp,totalLp:resolved.total_lp_shares,walletCash});
+    }
     return;
   }
   const [position,lp,seedLp,b]=await Promise.all([read(contract,'get_user_position',[marketId,addr(wallet)]),
@@ -313,6 +379,16 @@ async function run() {
     assert.equal(encode(await read(contract,'get_resolution_receipt',[marketId])),encode(load('receipt')));
     assert.equal(m.outcome,load('evidence').outcome);
     assert.equal(m.total_lp_shares,1000n);
+    if(repeatFull){
+      const { trader, lp: walletLp, residualRaw } = hosted.claims;
+      assert.equal(BigInt(b.wallet), BigInt(load('preclaim').walletCash) + BigInt(trader.raw) + BigInt(walletLp.raw));
+      assert.equal(m.pool_payout_total, BigInt(residualRaw));
+    }
+    if(liquidityOnly){
+      assert.equal(b.wallet,before.wallet);
+      assert.equal(m.pool_payout_total,1000n);
+      assert.equal(m.collateral_locked,1000n);
+    }
   }
   const summary={market:id,state:m.state,position,lp,seedLp,walletRaw:b.wallet,hosted};
   unchanged('account-'+hosted.events+'-'+m.state+'-'+b.wallet,summary);

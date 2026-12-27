@@ -5,52 +5,25 @@ import type { Metadata } from "next";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
-import GithubSlugger from "github-slugger";
 import { AdversarialRun } from "@/components/whitepaper/AdversarialRun";
-import { Toc, type TocHeading } from "@/components/whitepaper/Toc";
+import { ProtocolPaper, protocolHeadings } from "@/components/whitepaper/ProtocolPaper";
+import { Toc } from "@/components/whitepaper/Toc";
 import { loadAdversarialRun } from "@/lib/adversarial-run.server";
 
 export const metadata: Metadata = {
-  title: "Valantyr · Orakel whitepaper",
+  title: "Valantyr protocol whitepaper",
   description:
-    "How Orakel resolves prediction markets: bonded proposal, dispute window, independent watcher, and a 2-of-3 arbiter override — proven on testnet.",
+    "The mathematics of Valantyr’s prediction markets, from complete sets and price formation to bonded settlement and payout claims on Stellar.",
 };
 
-const VERSION = "Original draft · v0.1";
 const ADVERSARIAL_MARKER = "<!--ADVERSARIAL_RUN-->";
-const WORDS_PER_MINUTE = 200;
+const headings = [...protocolHeadings, { id: "orakel-archive", text: "Original Orakel draft", level: 2 }];
 
 function loadWhitepaper(): string {
   return fs.readFileSync(
     path.join(process.cwd(), "content", "whitepaper.md"),
     "utf8"
   );
-}
-
-/** Build the TOC from ## / ### headings, slugged the same way rehype-slug does. */
-function extractHeadings(markdown: string): TocHeading[] {
-  const slugger = new GithubSlugger();
-  const headings: TocHeading[] = [];
-  let inFence = false;
-
-  for (const line of markdown.split("\n")) {
-    if (line.trim().startsWith("```")) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence) continue;
-
-    const match = /^(#{2,3})\s+(.*)$/.exec(line);
-    if (!match) continue;
-    const text = match[2].trim();
-    headings.push({ id: slugger.slug(text), text, level: match[1].length });
-  }
-  return headings;
-}
-
-function readTimeMinutes(markdown: string): number {
-  const words = markdown.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
 }
 
 const markdownComponents: Components = {
@@ -162,46 +135,51 @@ function Markdown({ children }: { children: string }) {
 }
 
 export default function WhitepaperPage() {
-  const markdown = loadWhitepaper();
-  const headings = extractHeadings(markdown);
-  const readTime = readTimeMinutes(markdown);
-  const [before, after] = markdown.split(ADVERSARIAL_MARKER);
+  const [before, after] = loadWhitepaper().split(ADVERSARIAL_MARKER);
   const run = loadAdversarialRun();
 
   return (
-    <div className="mx-auto max-w-[1320px] px-5 py-10 sm:px-10 sm:py-14">
-      <header className="border-b border-border pb-8">
-        <div className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
-          Whitepaper
+    <div className="mx-auto max-w-[1240px] px-4 py-8 sm:px-8 sm:py-12">
+      <header className="overflow-hidden rounded-lg bg-primary px-5 py-8 text-primary-foreground sm:px-10 sm:py-12 lg:grid lg:grid-cols-[1.6fr_1fr] lg:items-end lg:gap-10">
+        <div>
+          <h1 className="max-w-[13ch] text-[clamp(2.7rem,7vw,5.5rem)] font-black leading-[0.98] tracking-[-0.055em]">
+            Valantyr whitepaper
+          </h1>
+          <p className="mt-5 max-w-lg text-base leading-7 sm:text-lg">
+            How YES and NO shares are priced, how an outcome is challenged, and how a position becomes a payout.
+          </p>
         </div>
-        <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-5xl">
-          Orakel protocol whitepaper
-        </h1>
-        <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-muted-fg">
-          <span className="inline-flex items-center rounded-full border border-border-strong px-2.5 py-1 font-mono text-[11px] uppercase tracking-wide text-secondary-fg">
-            {VERSION}
-          </span>
-          <span className="font-mono text-xs">{readTime} min read</span>
-        </div>
+        <p className="mt-7 border-t border-current/35 pt-4 text-sm leading-relaxed lg:mt-0">
+          <span className="block font-bold">Stellar testnet · Full Orbit edition</span>
+          <Link href="/#records" className="underline decoration-current/65 underline-offset-4 hover:decoration-current">
+            Inspect the settlement records
+          </Link>
+        </p>
       </header>
 
-      <div className="mt-10 gap-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="mt-8 gap-10 lg:mt-14 lg:grid lg:grid-cols-[212px_minmax(0,1fr)]">
         <aside className="mb-8 lg:mb-0">
           <div className="lg:sticky lg:top-24">
             <Toc headings={headings} />
           </div>
         </aside>
 
-        <article className="max-w-[68ch] text-[15px]">
-          <aside className="mb-8 border-l-4 border-yes bg-surface p-4">
-            This historical Orakel paper predates Valantyr’s evidence commitments and resolution receipts.
-            {" "}<Link href="/#records" className="text-primary underline">Inspect the current testnet records</Link>.
-          </aside>
-          <Markdown>{before}</Markdown>
-          {run ? <AdversarialRun run={run} /> : (
-            <p>The original Orakel example is unavailable here. <Link href="/#records" className="text-primary underline">View the Valantyr archive</Link>.</p>
-          )}
-          {after ? <Markdown>{after}</Markdown> : null}
+        <article className="min-w-0 max-w-[55rem]">
+          <ProtocolPaper />
+          <section id="orakel-archive" aria-labelledby="orakel-archive-heading" className="scroll-mt-24 border-t border-border pt-6">
+            <h2 id="orakel-archive-heading" className="text-2xl font-extrabold tracking-tight">Original Orakel draft</h2>
+            <p className="mt-2 max-w-[65ch] text-sm leading-6 text-muted-fg">The historical v0.1 draft describes the earlier Orakel deployment and its test-USDC rehearsal.</p>
+            <details className="mt-4 rounded-lg border border-border bg-surface-raised px-4 sm:px-6">
+              <summary className="cursor-pointer py-4 font-bold text-brand-link">Read the original draft</summary>
+              <div className="max-w-[68ch] border-t border-border py-5 text-[15px]">
+                <Markdown>{before}</Markdown>
+                {run ? <AdversarialRun run={run} /> : (
+                  <p>The original example is unavailable here. <Link href="/#records" className="text-brand-link underline">View the Valantyr records</Link>.</p>
+                )}
+                {after ? <Markdown>{after}</Markdown> : null}
+              </div>
+            </details>
+          </section>
         </article>
       </div>
     </div>

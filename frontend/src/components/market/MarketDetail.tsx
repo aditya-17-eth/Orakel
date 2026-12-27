@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Proof, Transactions } from "@/components/landing/RecordExplorer";
-import { matchesArchive } from "@/lib/market-browser";
+import { marketIllustration, matchesArchive } from "@/lib/market-browser";
 import type { Settlement } from "@/lib/record";
 import { CONTRACT_ID } from "@/lib/networks";
 import { formatUnits } from "@/lib/trade-quote";
 import { WalletConnect } from "@/components/WalletConnect";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { getMarket, getUserPosition, displayYesFraction } from "@/lib/contract";
 import { fetchTrades } from "@/lib/api";
@@ -26,7 +27,7 @@ import {
   OutcomePill,
 } from "@/components/market/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cents, compactUsd, dateTime } from "@/lib/format";
+import { cents, pct, compactUsd, dateTime } from "@/lib/format";
 
 function collateral(amount: number, compact = false) {
   if (compact && ASSET_LABEL !== "test VUSD") return compactUsd(amount);
@@ -34,7 +35,7 @@ function collateral(amount: number, compact = false) {
     (ASSET_LABEL === "test VUSD" ? " VUSD" : " USDC");
 }
 
-export function MarketDetail({ id, record }: { id: number; record?: Settlement }) {
+export function MarketDetail({ id, record, initialSide }: { initialSide: "yes" | "no"; id: number; record?: Settlement }) {
   const { address, connected } = useWallet();
 
   const [market, setMarket] = useState<ParsedMarket | null>(null);
@@ -45,6 +46,7 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
   const [holding, setHolding] = useState<{ owner: string; value: ParsedPosition | null } | null>(null);
   const [stale, setStale] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [tradeInView, setTradeInView] = useState(false);
   const lock = market?.lockTime.getTime();
   useEffect(() => {
     if (!lock || locked) return;
@@ -111,6 +113,18 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
     return () => { active = false; };
   }, [id, address, revision, market?.state]);
 
+  // On mobile the shortcut should make the form easy to reach, then leave
+  // the execution quote and order button as much screen space as possible.
+  useEffect(() => {
+    const trade = document.getElementById("trade-order");
+    if (!trade) return;
+    const observer = new IntersectionObserver(([entry]) => setTradeInView(entry.isIntersecting), {
+      rootMargin: "-72px 0px -112px 0px",
+    });
+    observer.observe(trade);
+    return () => observer.disconnect();
+  }, [id, market?.state, loading, locked, stale, address]);
+
   if (loading) return <DetailSkeleton />;
 
   if (!market) {
@@ -133,10 +147,6 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
 
   return (
     <div className="relative mx-auto max-w-[1320px] px-4 py-6 sm:px-10 sm:py-8">
-      <div
-        aria-hidden="true"
-        className="signal-grid pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 opacity-20"
-      />
       <Link
         href="/markets"
         className="mb-5 inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-3 text-sm text-muted-fg transition-colors hover:text-secondary-fg sm:mb-6"
@@ -145,17 +155,19 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
       </Link>
 
       {/* Header */}
-      <div className="mb-7 flex flex-col gap-3 border-b border-border pb-7">
+      <div className="mb-6 flex flex-col gap-3 border-b pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <CategoryChip category={market.category} />
           {locked && market.state === MarketState.Open ? <span className="text-sm text-warning">Locked</span> : <StatusBadge state={market.state} />}
           {saved && <span className="text-xs font-medium text-primary">Receipt matched</span>}
         </div>
         <p className="text-sm text-muted-fg">Market #{market.id} · {NETWORK_LABEL} · {ASSET_LABEL}</p>
-        <h1 className="max-w-4xl text-2xl font-semibold leading-[1.12] tracking-[-0.035em] text-balance sm:text-4xl">
-          {market.question.split(/(\d{4}-\d{2}-\d{2})/g).map((part, i) =>
-            i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part)}
-        </h1>
+        <div className="flex min-w-0 items-start gap-4">
+          <Image src={marketIllustration(market.category, market.id)} alt="" width={88} height={88} className="size-16 shrink-0 rounded-lg sm:size-[88px]"/>
+          <h1 className="max-w-4xl text-[28px] font-bold leading-[34px] tracking-tight sm:text-4xl sm:leading-[1.15]">
+            {market.question}
+          </h1>
+        </div>
         {settled ? (
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm sm:text-base">
             {market.proposedOutcome != null && <>Proposed <OutcomePill outcome={market.proposedOutcome}/><span aria-hidden="true">→</span></>}
@@ -164,38 +176,25 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
               {changed ? "Proposal overturned" : market.disputer ? "Proposal upheld" : "Finalized without dispute"}
             </span>
           </div>
-        ) : <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-mono text-5xl font-semibold tracking-[-0.07em] text-yes sm:text-6xl">
-            {cents(yes)}
-          </span>
-          <span className="font-mono text-xs uppercase tracking-[0.1em] text-muted-fg sm:text-sm">
-            YES · {cents(1 - yes)} NO
-          </span>
+        ) : <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-2 font-bold tabular-nums">
+          <div className="flex items-baseline gap-2"><span className="text-4xl tracking-tight">{pct(yes, 1)}</span><span className="text-sm text-brand-link">Yes · {cents(yes)}</span></div>
+          <div className="text-sm text-muted-foreground">No {pct(1 - yes, 1)} · {cents(1 - yes)}</div>
         </div>}
         {stale && <p role="alert" className="text-warning">The last refresh failed. Showing earlier data. <button onClick={refresh} className="underline">Retry</button></p>}
       </div>
 
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Indexed volume" value={volume != null ? collateral(volume, true) : history ? "Unavailable" : "Loading…"} small />
+        <Stat label={settled ? "Remaining collateral" : "Liquidity"} value={collateral(market.collateralLocked, !settled)} />
+        <Stat label="Trading closes" value={dateTime(market.lockTime)} small />
+        <Stat label="Observation" value={dateTime(market.resolveTime)} small />
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(330px,36%)]">
         {/* Left column */}
         <div className="flex min-w-0 flex-col gap-6">
           {review && <ResolutionTimeline market={market} record={saved} />}
-          {saved && <div className="rounded-xl border bg-surface p-5"><Transactions m={saved}/></div>}
-          {(!review || (volume != null && volume > 0)) && <div className={review ? "order-last" : ""}>
-          <MarketCharts
-            marketId={market.id}
-            allTrades={history}
-            liveYes={yes}
-            resolveTime={market.resolveTime}
-          />
-          </div>}
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Stat label="Indexed volume" value={volume != null ? collateral(volume, true) : "Unavailable"} small />
-            <Stat label={market.state === MarketState.Resolved ? "Remaining collateral" : "Liquidity"} value={collateral(market.collateralLocked, !settled)} />
-            <div className="col-span-2 sm:col-span-1">
-              <Stat label="Observation" value={dateTime(market.resolveTime)} small />
-            </div>
-          </div>
+          <MarketCharts marketId={market.id} allTrades={history} resolveTime={market.resolveTime} />
+          {saved && <div className="rounded-lg border bg-surface p-5"><Transactions m={saved}/></div>}
 
           {!review && <><ResolutionTimeline market={market} /><CriteriaPanel market={market} /></>}
         </div>
@@ -210,7 +209,7 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
           {market.state === MarketState.Resolved && position && (
             <ClaimPanel market={market} position={position} onClaimed={refresh} />
           )}
-          {!review && <TradePanel market={market} position={position} onTraded={refresh} />}
+          {!review && <TradePanel initialSide={initialSide} market={market} position={position} onTraded={refresh} />}
           {position && (position.yes > 0 || position.no > 0) && (
             <PositionCard position={position} />
           )}
@@ -219,6 +218,15 @@ export function MarketDetail({ id, record }: { id: number; record?: Settlement }
           {review && <CriteriaPanel market={market} />}
         </div>
       </div>
+      {!review && !stale && !tradeInView && (
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-t bg-surface p-3 lg:hidden">
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
+            <div className="text-xs text-muted-foreground tabular-nums"><strong className="block text-sm text-foreground">{pct(yes, 1)} Yes</strong>{cents(yes)} / {cents(1 - yes)}</div>
+            <a href="#trade-order" className="flex min-h-11 flex-1 items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground">Trade market</a>
+          </div>
+        </div>
+      )}
+      {!review && <div className="h-16 lg:hidden" aria-hidden="true"/>}
     </div>
   );
 }
@@ -234,14 +242,14 @@ function Stat({
 }) {
   return (
     <div className="h-full [overflow-wrap:anywhere] rounded-xl border border-border bg-surface px-4 py-3">
-      <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-dim">
+      <div className="text-xs font-medium text-muted-foreground">
         {label}
       </div>
       <div
         className={
           small
-            ? "mt-1 font-mono text-sm text-foreground"
-            : "mt-1 font-mono text-lg font-semibold text-foreground"
+            ? "mt-2 text-sm font-bold tabular-nums text-foreground"
+            : "mt-2 text-lg font-bold tabular-nums text-foreground"
         }
       >
         {value}
@@ -285,17 +293,13 @@ function DetailSkeleton() {
       <Skeleton className="mb-6 h-5 w-24" />
       <div className="mb-6 flex flex-col gap-3">
         <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-9 w-2/3" />
+        <div className="flex gap-4"><Skeleton className="size-16 shrink-0 sm:size-[88px]"/><div className="flex-1 space-y-2"><Skeleton className="h-9 w-4/5"/><Skeleton className="h-9 w-2/3"/></div></div>
         <Skeleton className="h-10 w-48" />
       </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[0,1,2,3].map(i => <Skeleton key={i} className="h-20 rounded-lg"/>)}</div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
           <Skeleton className="h-[300px] w-full rounded-xl" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="col-span-2 h-16 sm:col-span-1" />
-          </div>
           <Skeleton className="h-64 w-full rounded-xl" />
         </div>
         <Skeleton className="h-96 w-full rounded-xl" />

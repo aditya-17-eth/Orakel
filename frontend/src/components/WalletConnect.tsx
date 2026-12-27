@@ -9,7 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Copy, LogOut } from "lucide-react";
+import Link from "next/link";
+import { Copy, LogOut, UserRound } from "lucide-react";
 
 function truncate(addr: string) {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
@@ -24,7 +25,7 @@ export function WalletConnect() {
       <div
         aria-label="Loading wallet connection"
         role="status"
-        className="h-9 w-20 animate-pulse rounded-lg bg-surface-raised sm:w-28"
+        className="h-10 w-[84px] motion-safe:animate-pulse rounded-md bg-border/55 sm:w-[132px]"
       />
     );
   }
@@ -41,6 +42,9 @@ export function WalletConnect() {
             {address}
           </div>
           <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/profile"/>}>
+            <UserRound className="mr-2 h-4 w-4"/> Your profile
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={async () => {
               try {
@@ -72,7 +76,7 @@ export function WalletConnect() {
         );
       }}
       disabled={connecting}
-      className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60 sm:px-4"
+      className="inline-flex h-10 min-w-[84px] items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60 sm:min-w-[132px]"
     >
       {connecting ? (
         "Connecting…"

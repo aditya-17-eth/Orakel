@@ -20,8 +20,9 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
-  const [broken, setBroken] = useState(false);
-  const src = avatarUrl && !broken ? avatarUrl : identiconDataUri(address || "?", size * 2);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const safeUrl = avatarUrl && /^https?:\/\//i.test(avatarUrl) ? avatarUrl : null;
+  const src = safeUrl && brokenUrl !== safeUrl ? safeUrl : identiconDataUri(address || "?", size * 2);
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -30,7 +31,8 @@ export function Avatar({
       alt=""
       width={size}
       height={size}
-      onError={() => setBroken(true)}
+      onError={() => setBrokenUrl(avatarUrl ?? null)}
+      referrerPolicy="no-referrer"
       className={cn("shrink-0 rounded-full border border-border-strong object-cover", className)}
       style={{ width: size, height: size }}
     />

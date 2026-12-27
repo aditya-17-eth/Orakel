@@ -70,11 +70,11 @@ interface Holding {
 export default function PortfolioPage() {
   const { address, ready } = useWallet();
   const [revision, setRevision] = useState(0);
-  if (!ready) return <div role="status" className="mx-auto max-w-[1320px] px-5 py-12">Checking wallet…</div>;
+  if (!ready) return <section role="status" aria-label="Loading portfolio" className="mx-auto max-w-[1320px] px-4 py-8 sm:px-8"><Skeleton className="mb-6 h-8 w-40"/><div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-20 rounded-lg"/>)}</div><Skeleton className="mt-6 h-64 rounded-lg"/></section>;
   if (!address) return (
     <section className="mx-auto max-w-[1320px] px-4 py-8 sm:px-10 sm:py-12">
       <p className="mb-2 font-mono text-xs text-primary">Stellar {NETWORK_LABEL} · {ASSET_LABEL}</p>
-      <h1 className="text-4xl font-semibold tracking-[-.045em] sm:text-5xl">Portfolio</h1>
+      <h1 className="text-[28px] font-bold leading-[34px]">Portfolio</h1>
       <div className="mt-7 grid items-center gap-8 rounded-2xl border bg-surface px-6 py-10 sm:p-12 md:grid-cols-2">
         <div>
           <LogoMark size={44}/>
@@ -213,7 +213,7 @@ function Portfolio({address, retry}: {address: string; retry: () => void}) {
   return (
     <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="mr-auto text-3xl font-semibold tracking-tight">Portfolio</h1>
+        <h1 className="mr-auto text-[28px] font-bold leading-[34px]">Portfolio</h1>
         <button className="min-h-11 rounded-lg border bg-surface px-4 text-sm font-medium text-primary disabled:opacity-50" onClick={retry} disabled={loading}>Refresh</button>
         {address && (
           <span className="rounded-full border border-border-strong px-3 py-1 font-mono text-[11px] text-dim">
@@ -333,7 +333,7 @@ function Portfolio({address, retry}: {address: string; retry: () => void}) {
                 <Line
                   type="monotone"
                   dataKey="cum"
-                  stroke="var(--primary)"
+                  stroke="var(--brand-link)"
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
@@ -357,9 +357,10 @@ function Portfolio({address, retry}: {address: string; retry: () => void}) {
               ))}
             </div>
           ) : holdings.length === 0 ? (
-            <EmptyBox text={liquidity.length > 0
+            <div className="space-y-3"><EmptyBox text={liquidity.length > 0
               ? "No outcome shares remain. Your LP shares are listed under Liquidity positions."
               : "No outcome shares or LP positions in this wallet."} />
+              <Link href="/markets" className="inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-bold text-brand-link hover:underline">Explore markets</Link></div>
           ) : (
             <div className="flex flex-col gap-3">
               {positions.map((h) => (

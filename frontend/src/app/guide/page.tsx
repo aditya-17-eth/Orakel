@@ -21,7 +21,7 @@ export default function LandingPage() {
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, #ffffff, #f3f7f6)",
+              "linear-gradient(180deg, var(--background), var(--background-deep))",
           }}
         />
         <div

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { heartbeat, checkHealth, backoff, supervise, readState } from '../operations.js';
-import { indexPages } from '../indexer.js';
+import { indexPages, refuseWrites } from '../indexer.js';
 import { createFileCheckpoint } from '../events.js';
 import { proposalJournal } from '../../keeper/journal.js';
 import { recordProposal } from '../evidence-files.js';
@@ -225,4 +225,39 @@ test('hosted history audit rejects missing, duplicated, foreign and altered rows
   for (const mutation of [{ data: 'incorrect' }, { topics: ['claim_lp', '0'] }, { ledger: 100 }]) {
     assert.throws(() => verifyIndexed([...rows.slice(0, -1), { ...rows.at(-1), ...mutation }]));
   }
+});
+
+test('read-only catch-up stops before the first unacknowledged event and restarts safely', async () => {
+  const f = fixture({ insert: refuseWrites, poll: async ({cursor: prev}) => prev
+    ? { latestLedger: 4, cursor: cursor(4), events: [evt(4)] }
+    : { latestLedger: 4, cursor: cursor(3), events: [] } });
+  assert.equal((await f.step()).more, true);
+  await assert.rejects(f.step(), /before insert/);
+  assert.equal(f.checkpoint.get(), cursor(3));
+  const restart = indexPages({ ...f.options, insert: async rows => assert.deepEqual(rows, [evt(4)]) });
+  assert.equal((await restart()).ledger, 4);
+});
+
+test('quiet workers recheck database reachability and detect a frozen chain tip', async () => {
+  let time = 0, online = true, tip = 5, probes = 0;
+  const f = fixture({
+    now: () => time,
+    schema: async () => { probes++; if (!online) throw Error('offline'); },
+    poll: async () => ({ latestLedger: tip, cursor: cursor(tip), events: [] }),
+  });
+  await f.step();
+  time = 59000;
+  await f.step();
+  assert.equal(probes, 1);
+  time = 60000;
+  online = false;
+  await assert.rejects(f.step(), /offline/);
+  online = true;
+  await f.step();
+  assert.equal(probes, 3);
+  time = 90000;
+  await assert.rejects(f.step(), /stopped advancing/);
+  assert.equal(f.checkpoint.get(), cursor(5));
+  tip++;
+  assert.equal((await f.step()).ledger, 6);
 });

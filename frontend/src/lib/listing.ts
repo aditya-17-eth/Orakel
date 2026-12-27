@@ -23,11 +23,16 @@ export function listingProblem(fields: ListingFields, p1: boolean) {
   }
   if (!p1) return "";
   if (seconds < 900) return "Use a dispute window of at least 900 seconds.";
-  if (observation % 300) return "Choose a five-minute UTC boundary for Reflector.";
+  const stock = category === "tokenized_stock";
+  if (stock && (observation % 3600 || lock > observation - 3600)) {
+    return "Use a whole-hour UTC candle close and lock trading before or at the start of that hour.";
+  }
+  if (!stock && observation % 300) return "Choose a five-minute UTC boundary for Reflector.";
   const utc = new Date(observation * 1000).toISOString().slice(0, 19).replace("T", " ");
   const suffix = " at " + utc + " UTC?";
-  const price = /^Will [A-Z0-9]{2,10}\/USD be (at or above|at or below|above|below) \$\d+(?:\.\d{1,14})?$/;
-  if (!["crypto_price", "forex"].includes(category) || !question.endsWith(suffix) ||
+  const price = stock ? /^Will NVDAX\/USD be (at or above|at or below|above|below) \$\d+(?:\.\d{1,2})?$/
+    : /^Will [A-Z0-9]{2,10}\/USD be (at or above|at or below|above|below) \$\d+(?:\.\d{1,14})?$/;
+  if (!["crypto_price", "forex", "tokenized_stock"].includes(category) || !question.endsWith(suffix) ||
       !price.test(question.slice(0, -suffix.length))) {
     return "Use the keeper’s USD question format and the exact observation time shown.";
   }

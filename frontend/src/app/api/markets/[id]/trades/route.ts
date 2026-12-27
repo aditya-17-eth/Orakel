@@ -23,16 +23,14 @@ export async function GET(
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json({ points: [], totalVolume: 0, configured: false });
+    return NextResponse.json({ points: [], totalVolume: 0, configured: false, status: "unconfigured" });
   }
 
   const windowMs = Object.hasOwn(RANGE_MS, range) ? RANGE_MS[range] : null;
   const cutoff = windowMs ? new Date(Date.now() - windowMs).toISOString() : undefined;
   const rows = await readEventHistory(supabase, CONTRACT_ID, TRADE_NAMES, { marketId: id }, cutoff);
   if (!rows) {
-    // Degrade gracefully (bad key, network, etc.) so read-only pages show a
-    // clean empty state rather than throwing.
-    return NextResponse.json({ points: [], totalVolume: 0, configured: false });
+    return NextResponse.json({ points: [], totalVolume: 0, configured: false, status: "error" }, { status: 503 });
   }
 
   const points: PricePoint[] = [];

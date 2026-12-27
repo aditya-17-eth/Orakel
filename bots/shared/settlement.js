@@ -1,7 +1,8 @@
 // V1 settlement protocol. No wallet, RPC or filesystem access in this module.
 import { createHash } from 'node:crypto';
 import { Networks } from '@stellar/stellar-sdk';
-import { parseMarket, invertOutcome, Outcome } from './parse.js';
+import { parseMarket, invertOutcome, Outcome, usdToRaw } from './parse.js';
+import { stockAsset, stockPair, stockOracle, stockDecimals, stockInterval } from './kraken-stock.js';
 
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const serialize = value => Buffer.from(JSON.stringify(value) + '\n', 'utf8');
@@ -44,11 +45,19 @@ export function rulesFor(market, { network, contract, oracle, resolution, decima
   check(oracle && contract && ['testnet','mainnet'].includes(network), 'Missing deployment identity');
   // Verify representability before creation, including excess fractional digits.
   parsed.decide(0n, decimals);
+  const stock = market.category === 'tokenized_stock';
+  if (stock) {
+    check(parsed.asset === stockAsset && oracle === stockOracle && decimals === stockDecimals &&
+      resolution === stockInterval && Number(market.lock_time) <= time - stockInterval,
+    'Invalid tokenized stock source or trading lock');
+  }
   return {
     version: 1, network, contract, category: market.category, question: market.question,
     lock_time: Number(market.lock_time), resolve_time: time, dispute_window: Number(market.dispute_window),
     oracle, resolution, decimals, asset: parsed.asset, comparator: parsed.comparator,
-    threshold_usd: parsed.thresholdUsd, sampling: 'exact', secondary: 'advisory only',
+    threshold_usd: parsed.thresholdUsd, sampling: stock ? 'closed_candle' : 'exact', secondary: 'advisory only',
+    ...(stock ? { source: 'Kraken Spot OHLC', pair: stockPair, asset_class: 'tokenized_asset',
+      candle_start: time - stockInterval, candle_end: time, price_field: 'close', require_trades: true } : {}),
     unavailable: 'Retry. Escalate after one hour. If still unavailable after six hours, document the outage and propose VOID for review.',
     void_payout: 'floor((YES + NO) / 2) raw units per position'
   };
@@ -69,6 +78,13 @@ export function evaluatePrice(market, feed, observation) {
   check(observation.decimals === rules.decimals, 'Unexpected feed precision');
   check(typeof observation.price === 'bigint' && observation.price > 0n &&
     observation.price < (1n << 127n), 'Invalid oracle price');
+  if (rules.sampling === 'closed_candle') {
+    const candle = observation.candle;
+    check(candle && candle.pair === rules.pair && candle.start === rules.candle_start && candle.end === rules.candle_end &&
+      Number.isSafeInteger(candle.trades) && candle.trades > 0 && typeof candle.close === 'string' &&
+      /^\d+\.\d{2}$/.test(candle.close) && usdToRaw(candle.close, rules.decimals) === observation.price,
+    'Missing or mismatched completed candle evidence');
+  }
   return parseMarket(market).decide(observation.price, rules.decimals);
 }
 
@@ -82,7 +98,8 @@ export function proposal(market, feed, observation, proposer, deployment) {
   const bundle = {
     version: 1, market_id: String(market.id), proposer, criteria_ref: market.criteria_ref,
     rules: rulesFor(market, feed), observed_at: observation.sampledTimestamp,
-    raw_price: observation.price.toString(), proposed_outcome: outcome, demo_inversion: invert
+    raw_price: observation.price.toString(), proposed_outcome: outcome, demo_inversion: invert,
+    ...(observation.candle ? { candle: observation.candle } : {})
   };
   const bytes = serialize(bundle);
   return { bytes, hash: digest(bytes), outcome, expected };
@@ -102,7 +119,7 @@ export function replay(bytes, market, feed) {
     'Invalid raw price encoding');
   const expected = evaluatePrice(market, feed, {
     queriedTimestamp: Number(market.resolve_time), sampledTimestamp: bundle.observed_at,
-    decimals: bundle.rules.decimals, price: BigInt(bundle.raw_price)
+    decimals: bundle.rules.decimals, price: BigInt(bundle.raw_price), candle: bundle.candle
   });
   return { hash, integrity: true, expected: labels[expected], proposed: labels[bundle.proposed_outcome],
     agrees: expected === bundle.proposed_outcome,

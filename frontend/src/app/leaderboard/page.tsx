@@ -15,7 +15,7 @@ import { Avatar } from "@/components/Avatar";
 import { cn } from "@/lib/utils";
 
 const COLS =
-  "grid grid-cols-[2.5rem_minmax(9rem,1fr)_7rem_4.5rem_5.5rem] items-center gap-3";
+  "grid grid-cols-[2rem_repeat(3,minmax(0,1fr))] items-center gap-3 sm:grid-cols-[2.5rem_minmax(0,1fr)_7rem_4.5rem_5.5rem]";
 
 function formatVolume(base: string): string {
   let n = 0;
@@ -30,6 +30,7 @@ function formatVolume(base: string): string {
 
 export default function LeaderboardPage() {
   const { address } = useWallet();
+  const [attempt, setAttempt] = useState(0);
   const [res, setRes] = useState<LeaderboardResponse | null>(null);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
 
@@ -46,13 +47,13 @@ export default function LeaderboardPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="mx-auto max-w-[1320px] px-5 py-10 sm:px-10 sm:py-14">
       <header className="max-w-2xl">
         <p className="mb-2 font-mono text-xs text-primary">Stellar {NETWORK_LABEL} · {ASSET_LABEL}</p>
-        <h1 className="text-4xl font-semibold tracking-[-.045em] sm:text-5xl">Leaderboard</h1>
+        <h1 className="text-[28px] font-bold leading-[34px]">Leaderboard</h1>
         <p className="mt-4 text-base leading-relaxed text-secondary-fg">
           Ranked by indexed trading volume in {ASSET_LABEL}.
         </p>
@@ -71,11 +72,12 @@ export default function LeaderboardPage() {
             </div>
           </>
         ) : res.status === "error" ? (
-          <NoticeBox
-            tone="error"
-            title="Couldn't load the leaderboard"
-            detail="We couldn’t retrieve indexed trading volume. Try refreshing in a moment."
-          />
+          <div className="text-center">
+            <NoticeBox tone="error" title="Rankings are temporarily unavailable"
+              detail="Your balances and settlement records are unaffected." />
+            <button type="button" className="mt-3 min-h-11 rounded-md border px-4 text-sm font-bold text-brand-link"
+              onClick={() => { setRes(null); setAttempt(n => n + 1); }}>Retry rankings</button>
+          </div>
         ) : res.rows.length === 0 ? (
           <NoticeBox
             tone="muted"
@@ -100,12 +102,12 @@ function LeaderTable({
   profiles: Record<string, Profile>;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[34rem]">
+    <div className="min-w-0">
+      <div className="min-w-0">
         <div
           className={cn(
             COLS,
-            "px-4 pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-dim"
+            "hidden px-4 pb-2 text-xs text-muted-foreground sm:grid"
           )}
         >
           <span>#</span>
@@ -175,7 +177,7 @@ function Row({
         {row.rank}
       </span>
 
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="col-span-3 flex min-w-0 items-center gap-2 sm:col-span-1">
         <Avatar address={row.wallet} avatarUrl={profile?.avatarUrl} size={22} />
         <a
           href={STELLAR_EXPERT_ACCOUNT(row.wallet)}
@@ -207,13 +209,13 @@ function Row({
         </button>
       </div>
 
-      <span className="text-right font-mono text-sm tabular-nums text-foreground">
+      <span className="col-start-2 text-right text-sm font-bold tabular-nums text-foreground sm:col-start-auto"><span className="block text-xs font-normal text-muted-foreground sm:hidden">Volume</span>
         {formatVolume(row.volume)}
       </span>
-      <span className="text-right font-mono text-sm tabular-nums text-secondary-fg">
+      <span className="text-right text-sm font-bold tabular-nums text-secondary-fg"><span className="block text-xs font-normal text-muted-foreground sm:hidden">Trades</span>
         {row.trades.toLocaleString("en-US")}
       </span>
-      <span className="text-right font-mono text-sm tabular-nums text-secondary-fg">
+      <span className="text-right text-sm font-bold tabular-nums text-secondary-fg"><span className="block text-xs font-normal text-muted-foreground sm:hidden">Markets</span>
         {row.markets.toLocaleString("en-US")}
       </span>
     </div>
@@ -222,12 +224,12 @@ function Row({
 
 function LoadingTable() {
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[34rem]">
+    <div className="min-w-0">
+      <div className="min-w-0">
         <div
           className={cn(
             COLS,
-            "px-4 pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-dim"
+            "hidden px-4 pb-2 text-xs text-muted-foreground sm:grid"
           )}
         >
           <span>#</span>
@@ -238,7 +240,7 @@ function LoadingTable() {
         </div>
         <div className="flex flex-col gap-1.5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-[58px] w-full rounded-xl" />
+            <Skeleton key={i} className="h-24 w-full rounded-lg sm:h-[58px]" />
           ))}
         </div>
       </div>

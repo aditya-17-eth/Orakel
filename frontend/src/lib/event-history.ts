@@ -41,7 +41,10 @@ export async function readEventHistory(
     }
 
     const { data, count, error } = await query;
-    if (error || !data) return null;
+    if (error || !data) {
+      console.error("[history] indexed read failed", error?.code || "unavailable");
+      return null;
+    }
     // The deployment may cap responses below our requested page size.
     // Never return incomplete volume or activity if a later request fails.
     if (!cursor) total = count;

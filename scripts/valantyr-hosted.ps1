@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory,Position=0)]
-    [ValidateSet('setup','sync','watch','verify','web','health','check','native-history')]
+    [ValidateSet('setup','sync','watch','verify','web','health','check','native-history','seed-history','catchup','preview')]
     [string]$Mode,
     [ValidateRange(1024,65535)][int]$Port = 3676
 )
@@ -91,15 +91,28 @@ try {
         }
         return
     }
-    if ($Mode -in @('sync','watch')) {
+    if ($Mode -in @('sync','watch','catchup')) {
         # The OS releases this lock even if a local writer exits unexpectedly.
         $lease = [IO.File]::Open((Join-Path $state "$project.writer.lock"),'OpenOrCreate','ReadWrite','None')
     }
     switch ($Mode) {
         'native-history' { node bots/shared/scripts/verify-native-history.js }
+        'seed-history' { node bots/shared/scripts/verify-native-history.js --seed-history }
         'web'    { node scripts/valantyr-web.mjs p1 dev }
+        'preview' { node scripts/valantyr-web.mjs p1 start }
+        'catchup' { node bots/shared/scripts/indexer.js --once --read-only }
         'sync'   { node bots/shared/scripts/indexer.js --once }
-        'watch'  { node bots/shared/scripts/indexer.js }
+        'watch'  {
+            # Keep native stderr separate from PowerShell's terminating error stream.
+            # A transient RPC warning should not stop the scheduled indexer.
+            $worker = Start-Process -FilePath (Get-Command node.exe).Source `
+                -ArgumentList 'bots/shared/scripts/indexer.js' -WorkingDirectory $root `
+                -WindowStyle Hidden -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $state 'indexer.stdout.log') `
+                -RedirectStandardError (Join-Path $state 'indexer.stderr.log')
+            if ($worker.ExitCode -ne 0) { throw "P1 watch worker exited with $($worker.ExitCode)." }
+            $LASTEXITCODE = 0
+        }
         'health' { node bots/shared/scripts/status.js --worker }
     }
     if ($LASTEXITCODE) { throw "P1 $Mode failed." }

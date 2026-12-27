@@ -1,15 +1,25 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Inter, IBM_Plex_Mono, Open_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ClientOnlyWalletProvider } from "@/components/ClientOnlyWalletProvider";
+import { AppTheme } from "@/components/AppTheme";
 
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-plex-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "variable",
+});
+
+// The identity manual specifies condensed Open Sans ExtraBold as the
+// interim face until the licensed Helvetica Neue display master is available.
+const brandFallback = Open_Sans({
+  variable: "--font-brand-fallback",
+  subsets: ["latin"],
+  weight: "variable",
+  axes: ["wdth"],
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -32,8 +42,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${plexSans.variable} ${plexMono.variable} h-full`}
+      className={`${inter.variable} ${plexMono.variable} ${brandFallback.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <a
@@ -42,14 +53,16 @@ export default function RootLayout({
         >
           Skip to Content
         </a>
-        <ClientOnlyWalletProvider>
-          <Navbar />
-          <main id="main-content" className="flex-1 pb-20 lg:pb-0">
-            {children}
-          </main>
-          <Footer />
-        </ClientOnlyWalletProvider>
-        <Toaster theme="light" position="bottom-right" />
+        <AppTheme>
+          <ClientOnlyWalletProvider>
+            <Navbar />
+            <main id="main-content" className="min-h-[60svh] flex-1 pb-20 lg:pb-0">
+              {children}
+            </main>
+            <Footer />
+          </ClientOnlyWalletProvider>
+          <Toaster position="bottom-right" />
+        </AppTheme>
       </body>
     </html>
   );

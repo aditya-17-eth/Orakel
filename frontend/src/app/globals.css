@@ -4,12 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Valantyr — see docs/valantyr/11-brand/tokens.json */
+/* Valantyr identity manual v1.0 */
 @theme inline {
   /* Fonts (wired to next/font CSS vars set in layout.tsx) */
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
-  --font-heading: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /* Brand surfaces */
   --color-background: var(--background);
@@ -27,6 +27,8 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-brand-link: var(--brand-link);
+  --color-probability: var(--probability-fill);
   --color-yes: var(--yes);
   --color-yes-strong: var(--yes-strong);
   --color-no: var(--no);
@@ -35,7 +37,7 @@
   --color-lime: var(--lime);
 
   /* shadcn primitive mappings (so ui/* inherits the theme) */
-  --color-card: var(--surface);
+  --color-card: var(--surface-raised);
   --color-card-foreground: var(--foreground);
   --color-popover: var(--surface);
   --color-popover-foreground: var(--foreground);
@@ -48,7 +50,7 @@
   --color-destructive: var(--no);
   --color-border: var(--border);
   --color-input: var(--border-strong);
-  --color-ring: var(--primary);
+  --color-ring: var(--focus-ring);
 
   /* Chart series (Recharts reads these via CSS vars) */
   --color-chart-1: var(--primary);
@@ -60,25 +62,28 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-xl: 12px;
-  --radius-2xl: 14px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
 }
 
 :root {
-  --background: #f3f7f6;
-  --background-deep: #e8f0ef;
-  --foreground: #102d38;
+  --background: #ffffff;
+  --background-deep: #f5f6f8;
+  --foreground: #101010;
   --surface: #ffffff;
-  --surface-raised: #e9f1f0;
-  --secondary-fg: #294953;
-  --muted-fg: #49656d;
-  --dim: #526b73;
-  --border: #d2e1de;
-  --border-strong: #a6bfbc;
-  --border-stronger: #739693;
-  --primary: #2265d8;
-  --primary-hover: #154caa;
+  --surface-raised: #f5f6f8;
+  --secondary-fg: #30343b;
+  --muted-fg: #555a64;
+  --dim: #555a64;
+  --border: #d8dce4;
+  --border-strong: #9ca3b1;
+  --border-stronger: #858585;
+  --primary: #203fa6;
+  --primary-hover: #172f80;
   --primary-foreground: #ffffff;
+  --brand-link: #203fa6;
+  --probability-fill: #203fa6;
+  --focus-ring: #203fa6;
   --yes: #00796f;
   --yes-strong: #00635a;
   --no: #af3344;
@@ -86,6 +91,41 @@
   --warning: #874106;
   --dispute: #b65a08;
   --lime: #00796f;
+}
+
+.dark {
+  --background: #101010;
+  --background-deep: #101010;
+  --foreground: #ffffff;
+  --surface: #181818;
+  --surface-raised: #181818;
+  --secondary-fg: #dedede;
+  --muted-fg: #b9b9b9;
+  --dim: #b9b9b9;
+  --border: #343434;
+  --border-strong: #555555;
+  --border-stronger: #858585;
+  --primary: #203fa6;
+  --primary-hover: #294cbf;
+  --primary-foreground: #ffffff;
+  --brand-link: #b5c7f3;
+  --probability-fill: #b5c7f3;
+  --focus-ring: #b5c7f3;
+  --yes: #83d9c7;
+  --yes-strong: #a7e7d8;
+  --no: #f5a8b1;
+  --no-strong: #f8c1c7;
+  --warning: #f0c78b;
+  --dispute: #f0c78b;
+  --lime: #83d9c7;
+  color-scheme: dark;
+}
+
+/* Cobalt remains the solid action color; soft cobalt is the dark-mode link color. */
+.dark .text-primary, .dark .text-primary-hover,
+.dark .hover\:text-primary:hover, .dark .hover\:text-primary-hover:hover,
+.dark .aria-pressed\:text-primary[aria-pressed="true"] {
+  color: var(--brand-link);
 }
 
 @layer base {
@@ -101,7 +141,7 @@
     @apply bg-background text-foreground antialiased;
     min-width: 0;
     overflow-x: clip;
-    -webkit-tap-highlight-color: rgba(34, 101, 216, 0.16);
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--primary) 16%, transparent);
     touch-action: manipulation;
   }
   main, main > *, main section {
@@ -114,11 +154,11 @@
     scroll-padding-bottom: 5rem;
   }
   ::selection {
-    background: rgba(34, 101, 216, 0.16);
+    background: color-mix(in srgb, var(--primary) 16%, transparent);
     color: var(--foreground);
   }
   :focus-visible {
-    outline: 3px solid var(--primary);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 3px;
   }
   /* Tabular, aligned numerics everywhere mono is used */
@@ -143,8 +183,8 @@
   }
   .signal-grid {
     background-image:
-      linear-gradient(rgba(16, 45, 56, 0.075) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(16, 45, 56, 0.075) 1px, transparent 1px);
+      linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px);
     background-size: 48px 48px;
     mask-image: linear-gradient(to bottom, black, transparent 92%);
   }
@@ -176,16 +216,26 @@
   will-change: transform;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .mobile-safe-bottom {
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
   }
+}
+
+@keyframes route-enter {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+.route-enter {
+  animation: route-enter 180ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  .route-enter { animation: none; }
 
   *,
   *::before,
@@ -198,4 +248,12 @@
   .market-tape {
     animation: none;
   }
+}
+
+.brand-display {
+  font-family: "Helvetica Neue 97 Black Condensed", var(--font-brand-fallback), var(--font-inter), sans-serif;
+  font-weight: 800;
+  font-stretch: condensed;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
 }

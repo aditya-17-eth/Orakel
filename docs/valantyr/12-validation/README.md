@@ -4,7 +4,15 @@ Use Node 22.14 or later in the 22 series, npm, Rust 1.90.0 with `wasm32v1-none`,
 
 ## Worker reliability and hosted checks
 
+The [five-market release check](worker-recovery.md#five-market-release-check--26-december-2026) covers all 43 events, 38 transactions and 14 public record files on the local production build against Mumbai. The figures below describe earlier, narrower checks.
+
 See [market 3 with Varial](market-3.md) for the later native wallet run, signed trade receipts and the limits of its liquidity coverage.
+
+[Market 4](market-4.md) verified the admin seed payout and hosted settlement history. The native wallet disconnected before the deposit.
+
+[Market 5](market-5.md) covers the new native Varial rehearsal, including signed trades, liquidity deposits and withdrawals, and the updated wallet-session checks.
+
+[Market 6](market-6.md) is the open judge market. The [market operator guide](market-operator.md) documents independent testnet listing and indexer operation.
 
 The [recovery guide](worker-recovery.md) covers the Mumbai testnet database, local indexer, keeper checks, native Varial verification and rollback. The baseline check covers 29 events across 26 transactions. Including the separate market 3 check brings the total to 38 events across 34 market transactions. Run `node bots/shared/scripts/check-p1-workers.js` for the isolated Stellar read. On the configured Windows host use `pwsh -NoProfile -File scripts/valantyr-hosted.ps1 verify` for the hosted read. Compare the full digests.
 
@@ -14,7 +22,7 @@ The [P1 freeze](freeze.json) pins the normalized Rust and Cargo sources and 45,2
 
 Start with the [market 2 testnet audit](wallet-2.md) for the connected wallet run, all 11 public transactions, 12 indexed events and three payouts. Run `node bots/shared/scripts/verify-wallet-run.js` to check its saved records. The optional `--live` flag also verifies each transaction against Stellar RPC while available. The [preliminary checks](connected-wallet.md) describe the earlier read-only session and local WASM rehearsal.
 
-The suite contains 22 contract tests, 69 shared tests, 4 watcher tests and 21 frontend tests. The contract suite ran in an isolated copy of the frozen release. No contract source was changed for the frontend. The web tests reject changed bytes, a mismatched contract or market, and a stale observation. The final raw price unit decides a threshold comparison even beyond JavaScript's safe integer range.
+The suite contains 22 contract tests, 71 shared tests, 4 watcher tests and 29 frontend tests. All 126 tests, frontend lint and the P1 integrity check passed in the 26 December release validation. The contract suite ran in an isolated copy of the frozen release. No contract source was changed for the frontend. The web tests reject changed bytes, a mismatched contract or market, and a stale observation. The final raw price unit decides a threshold comparison even beyond JavaScript's safe integer range.
 
 In the local production app, the challenged example reported matching files with a contradictory proposal. The uncontested example reported matching files and outcome. The new browser tests exercise network selection, exact market IDs, the lock boundary, both archive matches, listing validation and raw payout rounding. That earlier run did not include extension signing or a database migration. The later hosted checks are recorded above. Use the [launcher](../../../README.md#run-the-testnet-demo) to avoid changing persistent network settings.
 

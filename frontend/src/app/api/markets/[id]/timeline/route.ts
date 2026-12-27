@@ -38,13 +38,12 @@ export async function GET(
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json({ events: [], configured: false });
+    return NextResponse.json({ events: [], configured: false, status: "unconfigured" });
   }
 
   const rows = await readEventHistory(supabase, CONTRACT_ID, LIFECYCLE_NAMES, { marketId: id });
   if (!rows) {
-    // Degrade gracefully so the timeline shows a clean empty state on error.
-    return NextResponse.json({ events: [], configured: false });
+    return NextResponse.json({ events: [], configured: false, status: "error" }, { status: 503 });
   }
 
   const events: TimelineEvent[] = [];

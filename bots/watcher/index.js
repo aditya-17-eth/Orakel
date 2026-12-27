@@ -19,6 +19,7 @@ import {
 import { u64, addr } from '../shared/scval.js';
 import { inspectEvidence } from '../shared/evidence-files.js';
 import { feedFor } from '../shared/reflector.js';
+import { stockAsset, stockFeed, stockOracle, stockPriceAt } from '../shared/kraken-stock.js';
 import { finalizable, shouldChallenge, verifyAbi, evaluatePrice, validateRules } from '../shared/settlement.js';
 import { checkDeployment, deployment, CONTRACT_ID, WATCHER_DIVERGENCE_BPS } from '../shared/config.js';
 import { historicalUsd } from './coingecko.js';
@@ -63,7 +64,8 @@ async function processMarket(id, m) {
   if (finalizable(m, nowSeconds())) return false; // challenge window closed
   if (disputed.has(id)) return true;               // never dispute twice
 
-  const oracle = oracleForCategory(m.category);
+  const stock = deployment.abi === 'v1' && m.category === 'tokenized_stock';
+  const oracle = stock ? stockOracle : oracleForCategory(m.category);
   if (!oracle) {
     await alertOnce(id, `no-oracle:${m.category}`, `⚠️ watcher: cannot re-derive market ${id} — no oracle configured for category ${m.category}`);
     return true;
@@ -74,25 +76,25 @@ async function processMarket(id, m) {
     await alertOnce(id, 'unparseable', `⚠️ watcher: cannot re-derive market ${id} — ${parsed.reason}`);
     return true;
   }
-  const supportedAssets = supportedByOracle.get(oracle) ?? new Set();
-  if (!supportedAssets.has(parsed.asset)) {
-    await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ watcher: cannot re-derive market ${id} — asset ${parsed.asset} not tracked by Reflector`);
+  const supported = stock ? parsed.asset === stockAsset : supportedByOracle.get(oracle)?.has(parsed.asset);
+  if (!supported) {
+    await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ watcher: cannot re-derive market ${id} — asset ${parsed.asset} not tracked by its source`);
     return true;
   }
 
   const resolveTs = Number(m.resolve_time);
   const cache = memo.get(id) ?? {};
-  const feed = deployment.abi === 'v1' ? await feedFor(oracle) : null;
+  const feed = stock ? stockFeed(deployment.network, CONTRACT_ID) : deployment.abi === 'v1' ? await feedFor(oracle) : null;
   if (feed) validateRules(m, feed);
 
   // Reflector read (memoized; drives the dispute decision).
   let priceData = cache.reflector;
   if (!priceData) {
-    priceData = await priceAt(parsed.asset, resolveTs, oracle, feed?.resolution);
+    priceData = stock ? await stockPriceAt(parsed.asset, resolveTs) : await priceAt(parsed.asset, resolveTs, oracle, feed?.resolution);
     if (priceData) { cache.reflector = priceData; memo.set(id, cache); }
   }
   if (!priceData) {
-    await alertOnce(id, 'noprice', `⚠️ watcher: no Reflector price for ${parsed.asset} at ${roundToBoundary(resolveTs)} — cannot re-derive market ${id}, skipping (no dispute without a confident reading)`);
+    await alertOnce(id, 'noprice', `⚠️ watcher: no committed observation for ${parsed.asset} at ${feed ? resolveTs : roundToBoundary(resolveTs)} — cannot re-derive market ${id}`);
     return true;
   }
   const decimals = priceData.decimals;
@@ -113,7 +115,7 @@ async function processMarket(id, m) {
   }
   // CoinGecko cross-check (memoized; ALERT-ONLY, never disputes).
   let cg = cache.coingecko;
-  if (cg === undefined) {
+  if (!stock && cg === undefined) {
     cg = await historicalUsd(parsed.asset, resolveTs);
     if (cg && (cg.unsupported || typeof cg.usd === 'number')) { cache.coingecko = cg; memo.set(id, cache); }
   }

@@ -2,7 +2,7 @@ import { listingProblem } from "../src/lib/listing.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { marketPhase, matchesArchive, matchesSearch, marketNumber } from "../src/lib/market-browser.ts";
+import { marketIllustration, marketPhase, matchesArchive, matchesSearch, marketNumber } from "../src/lib/market-browser.ts";
 import { formatUnits, poolShare, positionPayout } from "../src/lib/trade-quote.ts";
 
 const p1 = JSON.parse(readFileSync(new URL("../../docs/valantyr/12-validation/runs/p1.json", import.meta.url)));
@@ -92,5 +92,23 @@ test("P1 listing checks match archived questions and reject malformed timing and
       assert.ok(listingProblem({...form,...patch}, true));
     }
     assert.equal(listingProblem({...form, category:"football", question:"Legacy?", criteriaRef:"ipfs://legacy"}, false), "");
+  }
+});
+
+test("market artwork covers known categories and falls back for arbitrary ones", () => {
+  const cases = [
+    ["crypto_price", 0, "crypto-chain"],
+    ["CRYPTO-PRICE", 1, "crypto-network"],
+    ["forex", 2, "economy"],
+    ["football", 3, "sports"],
+    ["space & technology", 4, "technology"],
+    ["weather", 5, "world"],
+    ["unlisted category", 6, "general"],
+    ["", 7, "general-alt"],
+  ];
+  for (const [category, id, name] of cases) {
+    const path = marketIllustration(category, id);
+    assert.equal(path, "/market-art/" + name + ".webp");
+    assert.ok(readFileSync(new URL("../public" + path, import.meta.url)).length > 0);
   }
 });

@@ -1,4 +1,4 @@
-// Keeper bot: proposes outcomes for Open crypto_price markets past resolve_time.
+// Keeper bot: proposes outcomes for open price markets past resolve_time.
 //
 // One job, its own key (KEEPER_SECRET), a 60s loop, a 10-minute Telegram
 // heartbeat, and Telegram on every action and every error. It never proposes
@@ -20,6 +20,7 @@ import { proposal, evaluatePrice, validateRules, verifyAbi } from '../shared/set
 import { saveBytes, recordProposal } from '../shared/evidence-files.js';
 import { feedFor, getSupportedAssets, priceAt, roundToBoundary } from '../shared/reflector.js';
 import { oracleForCategory } from '../shared/oracle.js';
+import { stockAsset, stockFeed, stockOracle, stockPriceAt } from '../shared/kraken-stock.js';
 import { parseMarket, Outcome } from '../shared/parse.js';
 import { pinEvidence, pinBytes } from './pinata.js';
 
@@ -82,7 +83,8 @@ async function processMarket(id, supportedByOracle) {
     ? proposalJournal(directory, deployment, id, recordProposal) : null;
   if (journal && await journal.reconcile(m, tx => submitServer.getTransaction(tx))) return false;
   if (m.state !== MARKET_STATE_OPEN) return false;        // not Open -> never propose twice
-  const oracle = oracleForCategory(m.category);
+  const stock = deployment.abi === 'v1' && m.category === 'tokenized_stock';
+  const oracle = stock ? stockOracle : oracleForCategory(m.category);
   if (!oracle) return false;                               // category has no configured oracle
   if (nowSeconds() < Number(m.resolve_time)) return false; // too early
   // This market is watched + eligible; from here every path notifies Telegram.
@@ -94,22 +96,22 @@ async function processMarket(id, supportedByOracle) {
   }
   // Lazy per-pass metadata prevents an unavailable, unused FX feed from
   // disabling all crypto markets. Failed lookups are retried on the next pass.
-  if (!supportedByOracle.has(oracle)) supportedByOracle.set(oracle, getSupportedAssets(oracle));
+  if (!supportedByOracle.has(oracle)) supportedByOracle.set(oracle, stock ? new Set([stockAsset]) : getSupportedAssets(oracle));
   const supportedAssets = await supportedByOracle.get(oracle);
   if (!supportedAssets.has(parsed.asset)) {
-    await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ keeper: skipping market ${id} — asset ${parsed.asset} not tracked by Reflector`);
+    await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ keeper: skipping market ${id} — asset ${parsed.asset} not tracked by its source`);
     return true;
   }
 
   const resolveTs = Number(m.resolve_time);
-  const feed = deployment.abi === 'v1' ? await feedFor(oracle) : null;
+  const feed = stock ? stockFeed(deployment.network, CONTRACT_ID) : deployment.abi === 'v1' ? await feedFor(oracle) : null;
   if (feed) validateRules(m, feed);
-  const priceData = await priceAt(parsed.asset, resolveTs, oracle, feed?.resolution);
+  const priceData = stock ? await stockPriceAt(parsed.asset, resolveTs) : await priceAt(parsed.asset, resolveTs, oracle, feed?.resolution);
   if (!priceData) {
     const age = nowSeconds() - resolveTs;
     const action = feed && age >= 21600 ? 'document outage and review manual VOID' :
       feed && age >= 3600 ? 'escalate to operator' : 'retry on next scan';
-    await alertOnce(id, 'noprice:' + action, 'Keeper: no Reflector price for market ' +
+    await alertOnce(id, 'noprice:' + action, 'Keeper: no committed source observation for market ' +
       id + ' at ' + (feed ? resolveTs : roundToBoundary(resolveTs)) + ' — ' + action);
     return true;
   }

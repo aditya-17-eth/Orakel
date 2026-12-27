@@ -1,8 +1,9 @@
 "use client";
 
+import { HomeHero } from "./HomeHero";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Bitcoin, Check, FileCheck2, Scale, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, FileCheck2, Scale, ShieldCheck } from "lucide-react";
 import { checkRecord, exactUnits, type Settlement } from "@/lib/record";
 
 const explorer = "https://stellar.expert/explorer/testnet/";
@@ -39,7 +40,7 @@ function DecisionPath({ m }: { m: Settlement }) {
 }
 
 async function download(path: string) {
-  const res = await fetch(path, {cache:"no-store"});
+  const res = await fetch(path, {cache:"no-store", signal: AbortSignal.timeout(10000)});
   if (!res.ok) throw Error("Record unavailable");
   return res.arrayBuffer();
 }
@@ -47,6 +48,8 @@ async function download(path: string) {
 export function Proof({ m }: { m: Settlement }) {
   const [status, setStatus] = useState<"idle" | "busy" | "ok" | "failed">("idle");
   const [message, setMessage] = useState("");
+  const [whole, fraction] = exactUnits(m.price, m.decimals).split(".");
+  const price = BigInt(whole).toLocaleString("en-US") + (fraction ? "." + fraction : "");
   const rule = "/api/criteria/" + m.criteria;
   const evidence = "/api/evidence/" + m.evidence;
   async function verify() {
@@ -56,7 +59,7 @@ export function Proof({ m }: { m: Settlement }) {
       const result = await checkRecord(m, rules, bytes);
       setMessage("Both file hashes match. The archived price implies " + result.expected +
         (result.proposalMatches ? ", matching the proposal." : ", contradicting the proposal.") +
-        (result.settlementMatches ? " The settlement matches the rule." : " The settlement conflicts with the rule."));
+        (result.settlementMatches ? " The final outcome matches the rule." : " The settlement conflicts with the rule."));
       setStatus(result.settlementMatches ? "ok" : "failed");
     } catch {
       setStatus("failed");
@@ -70,8 +73,8 @@ export function Proof({ m }: { m: Settlement }) {
       <p className="mt-2 text-sm text-muted-fg">Stellar testnet archive · Market #{m.id} · Ledger {m.ledger}</p>
       <dl className="my-5 divide-y divide-border text-sm">
         {[
-          ["Reflector BTC/USD", "$" + exactUnits(m.price, m.decimals)],
-          ["Rule", "≥ $" + Number(m.threshold).toLocaleString("en-US")],
+          ["Reflector BTC/USD", "$" + price],
+          ["Rule", "≥ $" + BigInt(m.threshold).toLocaleString("en-US")],
           ["Trader payout", exactUnits(m.claim, 7) + " VUSD"],
         ].map(([key, value]) => <div key={key} className="flex flex-wrap items-baseline justify-between gap-1 py-3">
           <dt className="text-muted-fg">{key}</dt><dd className="break-all font-mono font-medium">{value}</dd>
@@ -83,8 +86,9 @@ export function Proof({ m }: { m: Settlement }) {
         {status === "busy" ? "Checking files…" : status === "idle" ? "Verify evidence" : "Check again"}
       </button>
       <p role="status" className={`mt-3 max-w-[48ch] text-sm leading-relaxed ${status==="failed" ? "text-no" : status==="ok" ? "text-yes-strong" : "text-muted-fg"}`}>
-        {status === "busy" ? "Reading the original files…" : message || "Check both SHA-256 hashes and recompute the result from the archived price in your browser."}
+        {status === "busy" ? "Reading the original files…" : message || "Your browser checks both file hashes and applies the price rule to the saved observation."}
       </p>
+      <p className="mt-2 text-xs leading-5 text-muted-fg">Matching hashes confirm the files are unchanged. The original oracle price requires an independent check.</p>
       <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary">
         <a download href={rule} className="underline underline-offset-4">Rules JSON</a>
         <a download href={evidence} className="underline underline-offset-4">Evidence JSON</a>
@@ -95,30 +99,27 @@ export function Proof({ m }: { m: Settlement }) {
 }
 
 export function RecordExplorer({ records, marketLinks }: { records: Settlement[]; marketLinks: boolean }) {
-  const [index, setIndex] = useState(0);
+  const disputed = Math.max(0, records.findIndex(row => row.challenged));
+  const [index, setIndex] = useState(disputed);
   const m = records[index];
   const tick = when(new Date(m.observed * 1000).toISOString());
   return (
     <>
-      <div className="border-b bg-background">
-        <section className="mx-auto grid max-w-[1320px] min-w-0 items-center gap-10 px-5 py-11 sm:px-10 sm:py-16 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14 lg:py-20">
-          <div>
-            <div className="mb-5 flex items-center gap-3 font-mono text-xs font-medium tracking-wide text-primary"><span className="h-px w-8 bg-primary"/>Stellar prediction markets</div>
-            <h1 className="text-[clamp(2.65rem,5.5vw,4.85rem)] font-semibold leading-[1.03] tracking-[-0.055em]">
-              Every outcome<br/>has a record.
-            </h1>
-            <p className="mt-6 max-w-[41ch] text-lg leading-relaxed text-secondary-fg">
-              Follow a market from the first trade to the final payout. Check the evidence behind each decision.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link className="inline-flex min-h-12 items-center rounded-md bg-primary px-6 font-semibold text-white hover:bg-primary-hover" href="/markets">Browse markets</Link>
-              <a className="inline-flex min-h-11 items-center gap-2 font-semibold hover:text-primary" href="#records">Inspect record <ArrowDown size={17}/></a>
-            </div>
-          </div>
-          <div className="min-w-0 rounded-xl border bg-surface p-4 shadow-[0_16px_50px_-22px_rgba(16,45,56,.22)] sm:p-7">
+      <HomeHero onReplay={() => setIndex(disputed)}/>
+      <div id="records" tabIndex={-1} className="scroll-mt-20 border-y bg-background-deep">
+        <header className="mx-auto max-w-[1320px] px-4 pt-8 sm:px-8 sm:pt-12">
+          <h2 className="text-[28px] font-bold leading-[34px]">Every outcome has a record.</h2>
+          <p className="mt-2 max-w-[72ch] leading-6 text-muted-foreground">
+            {m.challenged
+              ? "In this test, the keeper deliberately proposed the wrong outcome. Check the price and see how the challenge changed the payout."
+              : "The keeper followed the price rule. No one challenged the proposal before the window closed."}
+          </p>
+        </header>
+        <section className="mx-auto grid max-w-[1320px] min-w-0 items-start gap-8 px-4 py-6 sm:px-8 sm:pb-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+          <div className="min-w-0 rounded-xl border bg-surface p-4 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-sm font-medium text-muted-fg">
-                <span className="grid size-7 place-items-center rounded-full bg-foreground text-white"><Bitcoin size={19}/></span>
+
                 BTC/USD
               </div>
               <div className="flex rounded-lg bg-background p-1" role="group" aria-label="Testnet settlement example">
@@ -129,7 +130,7 @@ export function RecordExplorer({ records, marketLinks }: { records: Settlement[]
               </div>
             </div>
             <div aria-live="polite">
-              <h2 className="mt-5 text-xl font-semibold leading-tight tracking-tight sm:text-2xl">Was Bitcoin at or above ${Number(m.threshold).toLocaleString("en-US")}?</h2>
+              <h2 className="mt-5 text-xl font-semibold leading-tight tracking-tight sm:text-2xl">Was Bitcoin at or above ${BigInt(m.threshold).toLocaleString("en-US")}?</h2>
               <p className="mt-2 text-sm text-muted-fg">{tick} UTC · Testnet replay</p>
               <DecisionPath m={m}/>
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -140,11 +141,19 @@ export function RecordExplorer({ records, marketLinks }: { records: Settlement[]
               </div>
             </div>
           </div>
+          <div className="min-w-0 lg:pt-2"><Proof key={m.id} m={m}/></div>
         </section>
       </div>
       <div className="border-b bg-surface">
-        <section id="records" className="mx-auto grid max-w-[1320px] scroll-mt-16 gap-10 px-5 py-12 sm:px-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14 lg:py-16">
-          <div className="min-w-0 max-w-[460px]"><Proof key={m.id} m={m}/></div>
+        <section className="mx-auto grid max-w-[1320px] gap-6 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[0.65fr_1.35fr] lg:gap-14">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-semibold tracking-tight">Follow the payout</h2>
+            <p className="mt-3 max-w-[40ch] text-muted-foreground">
+              {m.challenged ? "Two test signers overturned the proposal." : "The proposal became final after the challenge window closed."} The trader claimed {exactUnits(m.claim, 7)} test VUSD.
+            </p>
+            {m.actions.filter(a => a.label === "Trader claim").map(a =>
+              <a key={a.hash} className="mt-3 inline-flex min-h-11 items-center gap-1 font-semibold text-brand-link hover:underline" href={explorer+"tx/"+a.hash} target="_blank" rel="noreferrer">View claim on Stellar Expert <ArrowUpRight size={16}/></a>)}
+          </div>
           <div className="min-w-0">
             <Transactions m={m}/>
           </div>
@@ -153,7 +162,6 @@ export function RecordExplorer({ records, marketLinks }: { records: Settlement[]
     </>
   );
 }
-
 
 export function Transactions({ m }: { m: Settlement }) {
   return (

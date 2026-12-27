@@ -11,7 +11,7 @@ import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
 import { config } from "./stellar";
-import { labelVarial } from "./wallet-session";
+import { labelVarial, type WalletSession } from "./wallet-session";
 
 export { KitEventType } from "@creit.tech/stellar-wallets-kit";
 
@@ -21,6 +21,7 @@ const NETWORK =
     : Networks.TESTNET;
 
 const SELECTED_WALLET_KEY = "orakel:selectedWalletId";
+const WALLET_SESSION_KEY = "orakel:walletSession";
 
 let initialized = false;
 
@@ -37,7 +38,7 @@ export function ensureKit(): typeof StellarWalletsKit {
     StellarWalletsKit.init({
       network: NETWORK,
       selectedWalletId:
-        localStorage.getItem(SELECTED_WALLET_KEY) ?? undefined,
+        getRememberedWallet()?.walletId ?? localStorage.getItem(SELECTED_WALLET_KEY) ?? undefined,
       modules: [
         labelVarial(new FreighterModule()),
         new xBullModule(),
@@ -52,13 +53,21 @@ export function ensureKit(): typeof StellarWalletsKit {
   return StellarWalletsKit;
 }
 
-export function rememberWallet(id: string | undefined) {
+export function rememberWallet(session: WalletSession | null) {
   if (typeof window === "undefined") return;
-  if (id) localStorage.setItem(SELECTED_WALLET_KEY, id);
-  else localStorage.removeItem(SELECTED_WALLET_KEY);
+  localStorage.removeItem(SELECTED_WALLET_KEY);
+  if (session) localStorage.setItem(WALLET_SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(WALLET_SESSION_KEY);
 }
 
-export function getRememberedWallet(): string | null {
+export function getRememberedWallet(): WalletSession | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(SELECTED_WALLET_KEY);
+  try {
+    const session = JSON.parse(localStorage.getItem(WALLET_SESSION_KEY) ?? "null");
+    return session && typeof session.walletId === "string" &&
+      typeof session.address === "string" && /^G[A-Z2-7]{55}$/.test(session.address)
+      ? { walletId: session.walletId, address: session.address } : null;
+  } catch {
+    return null;
+  }
 }

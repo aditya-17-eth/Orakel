@@ -1,4 +1,4 @@
-// Read-only replay of market 3. This run closed before the wallet could deposit.
+// Read-only replay of market 3 or the separate seed-only settlement of market 4.
 // Keep this separate from the full LP scenario in native-varial.js.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,8 @@ import { checkHosted } from './verify-hosted.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const records = join(root,'docs/valantyr/12-validation');
-const folder = join(root,'target/valantyr-native-3');
+const seedOnly = process.argv[2] === '--seed-history';
+const folder = join(root,'target/valantyr-native-'+(seedOnly ? 4 : 3));
 const local = name => JSON.parse(readFileSync(join(folder,name+'.json')));
 const p1 = JSON.parse(readFileSync(join(records,'runs/p1.json')));
 const {contract,token,accounts} = p1;
@@ -36,7 +37,7 @@ async function hostedRows() {
   const url = new URL('/rest/v1/contract_events',host);
   url.searchParams.set('select','contract_id,event_id,tx_hash,ledger,ledger_closed_at,name,topics,data');
   url.searchParams.set('contract_id','eq.'+contract);
-  url.searchParams.set('topics->>1','eq.3');
+  url.searchParams.set('topics->>1',seedOnly ? 'eq.4' : 'eq.3');
   url.searchParams.set('order','ledger.asc,event_id.asc');
   const res = await fetch(url,{redirect:'error',headers:{apikey:process.env.SUPABASE_SERVICE_ROLE_KEY,
     Prefer:'count=exact'},signal:AbortSignal.timeout(15000)});
@@ -70,10 +71,88 @@ async function transaction(hash) {
       feeStroops:String(xdr.TransactionResult.fromXDR(result.resultXdr,'base64').feeCharged())}};
 }
 
+async function verifySeedHistory() {
+  assert.equal(spec.id,4);
+  assert.equal(spec.resolve_time,1798226100);
+  assert.equal(spec.dispute_window,900);
+  assert.equal(evidence.hash,'c243ad57dc55f6769cd9e3d5eb45241fd95d8638609e253b6f06fd4221973438');
+  assert.deepEqual(fromHash('criteria',spec.criteria_ref.slice(7)),serialize(rulesFor(spec,feed)));
+  await checkNetwork();
+  const {rows}=await hostedRows();
+  const names=['mkt_new','propose','evidence','final','claim_lp'];
+  assert(rows.length>=3 && rows.length<=names.length);
+  assert.deepEqual(rows.map(r=>r.name),names.slice(0,rows.length));
+  assert.equal(rows[1].tx_hash,rows[2].tx_hash);
+  const hashes=[...new Set(rows.map(r=>r.tx_hash))];
+  assert.equal(hashes.length,rows.length-1);
+  const transactions=[];
+  for(const [i,hash] of hashes.entries()){
+    const step=['create','propose','finalize','claim-seed'][i];
+    assert.equal(hash,local('tx-'+step).hash);
+    const {source,events,op,receipt}=await transaction(hash);
+    const role=i===1?'keeper':'admin';
+    assert.equal(source,accounts[role]);
+    const call=op.func.invokeContract();
+    assert.equal(Address.fromScAddress(call.contractAddress()).toString(),contract);
+    assert.equal(call.functionName().toString(),['create_market','propose','finalize','claim_lp'][i]);
+    const records=rows.filter(r=>r.tx_hash===hash);
+    const emitted=events.filter(e=>e.contract===contract);
+    assert.equal(records.length,emitted.length);
+    for(const [n,row] of records.entries()){
+      assert.equal(row.contract_id,contract);
+      assert.equal(row.ledger,receipt.ledger);
+      assert.equal(new Date(row.ledger_closed_at).toISOString(),receipt.utc);
+      assert.equal(row.name,emitted[n].topics[0]);
+      assert.deepEqual(row.topics,emitted[n].topics);
+      assert.deepEqual(row.data,emitted[n].data);
+    }
+    const transfers=events.filter(e=>e.contract===token);
+    assert.equal(transfers.length,1);
+    const actor=i===2?accounts.keeper:source;
+    assert.deepEqual(transfers[0].topics.slice(0,3),['transfer',...(i<2?[actor,contract]:[contract,actor])]);
+    const amount=[1000000000n,100000000n,100000000n,999999000n][i];
+    assert.equal(BigInt(transfers[0].data),amount);
+    transactions.push({step,...receipt,transferRaw:String(amount)});
+  }
+  const id=u64(4);
+  const wallet=(await transaction('d877af4ef709623692cacda9e458c2c695bd14c4fb82271aa8b97d8ff44b269c')).source;
+  const m=await read(contract,'get_market',[id]);
+  const review=replay(fromHash('evidence',evidence.hash),m,feed);
+  assert(review.integrity && review.agrees && review.proposed==='NO');
+  assert.equal(m.disputer,null);
+  const resolved=rows.length>=4, paid=rows.length===5;
+  assert.equal(m.state,resolved?3:1);
+  assert.equal(await read(contract,'get_user_lp',[id,addr(wallet)]),0n);
+  const held=paid?1000n:1000000000n;
+  assert.equal(m.total_lp_shares,held);
+  assert.equal(m.collateral_locked,held);
+  const bond=resolved?0n:100000000n;
+  for(const [role,address,delta] of [['wallet',wallet,0n],['admin',accounts.admin,-held],
+    ['keeper',accounts.keeper,-bond],['contract',contract,held+bond]]){
+    assert.equal(await read(token,'balance',[addr(address)]),BigInt(before[role])+delta);
+  }
+  const receipt=resolved?receiptRecord(await read(contract,'get_resolution_receipt',[id])):null;
+  if(receipt){
+    assert.equal(receipt.final_outcome,1);
+    assert.equal(receipt.resolution_ledger,rows[3].ledger);
+    assert.equal(receipt.evidence_hash,evidence.hash);
+    assert(BigInt(receipt.resolved_at)>=BigInt(receipt.proposal_time)+900n);
+    assert.equal(m.pool_payout_total,held);
+  }
+  const result={contract,market:4,network:'testnet',review,receipt,transactions,hostedEvents:rows.length,
+    nativeWalletLiquidity:'No deposit before lock. No native wallet LP test completed.',
+    walletRaw:before.wallet,seedPaid:paid,remainingCollateralRaw:String(held)};
+  const path=join(folder,'verified-'+rows.length+'.json');
+  if(existsSync(path))assert.deepEqual(JSON.parse(readFileSync(path)),result);
+  else writeFileSync(path,JSON.stringify(result,null,2)+'\n',{flag:'wx',flush:true});
+  console.log({hostedEvents:rows.length,signatures:hashes.length,resolved,paid,walletRaw:before.wallet});
+}
+
 async function verify() {
   assert.equal(p1.network,'testnet');
   assert.equal(verifyFreeze(readFileSync(optimized)),p1.wasmHash);
   assert.equal(contract,feed.contract);
+  if(seedOnly)return verifySeedHistory();
   assert.equal(spec.id,3);
   assert.equal(spec.dispute_window,900);
   assert.equal(spec.resolve_time,1798154400);
