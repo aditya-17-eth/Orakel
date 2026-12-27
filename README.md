@@ -33,7 +33,7 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 | Reproducible settlement | Committed the SHA-256 digest of the proposal evidence on-chain, published market rules by digest, and added persistent receipts that preserve the original proposal through finalization, arbitration and claims. Built a replay tool and a public explorer for both settlement paths. | [Archived transactions and replay](docs/valantyr/12-validation/p1.md) · [Live explorer](https://orakel-one.vercel.app/#records) |
 | Trading and testnet experience | Corrected AMM sell rounding and liquidity accounting, added indexer recovery and stable history pagination, and redesigned the trading flow with explicit fees, minimum output and estimated payouts. Deployed the signed VUSD claim flow and verified trades, liquidity and payouts using Varial. | [AMM and rounding](docs/valantyr/06-protocol/mathematics.md) · [Native-wallet validation](docs/valantyr/12-validation/market-5.md) · [Live faucet](https://orakel-one.vercel.app/faucet) |
 | New testnet markets | Listed BTC/USD, gold and Nvidia xStock for judges to trade. Added a Kraken NVDAx/USD observation adapter and published the exact observation rules for gold and Nvidia xStock. These listings have creation receipts and future settlement observations. | [BTC/USD listing](docs/valantyr/12-validation/market-6.md) · [Gold and Nvidia xStock rules and creation receipts](docs/valantyr/12-validation/non-crypto-markets.md) |
-| x402 paid market data | Shipped a public market report endpoint using Stellar exact payments. A confirmed 0.01 test VUSD payment unlocked the structured Market #6 report. | [Developer API](https://orakel-one.vercel.app/developers) · [Payment and response verification](docs/valantyr/12-validation/x402.md) |
+| x402 paid market data | Shipped a public market report endpoint using Stellar exact payments. The original test VUSD rehearsal unlocked the structured Market #6 report. | [Developer API](https://orakel-one.vercel.app/developers) · [Payment and response verification](docs/valantyr/12-validation/x402.md) |
 | Smart Account Kit and Protocol 27 pilot | Built a separate testnet prototype with a software WebAuthn authenticator and an expiring delegated VUSD allowance. An on-chain transfer consumed the allowance and simulations rejected excess spending. The trading UI uses standard wallet signing. | [Pilot and on-chain receipts](docs/valantyr/12-validation/smart-account.md) |
 
 ![Valantyr homepage with featured markets and the evidence verification experience](docs/valantyr/screenshots/homepage.png)
@@ -163,7 +163,7 @@ The original mainnet deployment uses a legacy contract version and real USDC. Th
 | --- | --- |
 | Reflector | Exact historical BTC/USD observation used in verified settlements |
 | Varial | Native wallet signatures verified for buys, sales, liquidity and claims |
-| x402 | A 0.01 test VUSD payment unlocked a structured Market #6 report from the public API via the official Stellar exact payment scheme. [Confirmed payment](https://stellar.expert/explorer/testnet/tx/c92da587ebf0f55d5e7ebdd6bf91466162e66c6aefd40fba4932f12e7f562ab6) |
+| x402 | The developer API charges **0.001 test XLM per report** through Stellar exact payments. The test returned Market #6 after a fee-sponsored native XLM transfer. Market trading uses test VUSD. [Confirmed XLM payment](https://stellar.expert/explorer/testnet/tx/f2e778db63484df74b7773f95b8de82aa4f121fd43ed16601dd1c697d802324d) |
 | Smart Account Kit and P27 delegation | A separate testnet pilot used software WebAuthn to install a VUSD spending rule. A delegated 0.01 VUSD transfer settled, and simulations rejected transfers above the allowance. [Pilot receipts](docs/valantyr/12-validation/smart-account.md) |
 | Protocol 30 | Market contracts and a separate hello-world contract exercised on the upgraded testnet |
 | Stellar CLI | Reproducible contract build and deployment workflow |
@@ -171,6 +171,8 @@ The original mainnet deployment uses a legacy contract version and real USDC. Th
 See the [Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) and [protocol feasibility notes](docs/valantyr/07-stellar/protocol-support.md) for the scope of the experiments.
 
 [Developer API](https://orakel-one.vercel.app/developers) · [x402 payment verification](docs/valantyr/12-validation/x402.md)
+
+The launch video shows the original test VUSD price for the developer API.
 
 ## Architecture
 

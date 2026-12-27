@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight, Code2, FileCheck2 } from "lucide-react";
+import { REPORT_AMOUNT, REPORT_PATH, REPORT_PRICE } from "@/lib/x402-market-report";
 
-const url = "https://orakel-one.vercel.app/api/x402/market-report?market=6";
-const receipt = "https://stellar.expert/explorer/testnet/tx/282f0aff7c0fca78079deb865373cdcfdeb7808293ce5da47114a985a4b9a0af";
+const url = `https://orakel-one.vercel.app${REPORT_PATH}?market=6`;
+const receipt = "https://stellar.expert/explorer/testnet/tx/f2e778db63484df74b7773f95b8de82aa4f121fd43ed16601dd1c697d802324d";
 
 export default function DevelopersPage() {
   return (
@@ -15,17 +16,18 @@ export default function DevelopersPage() {
         </div>
         <div className="rounded-lg border border-border bg-card p-6">
           <p className="text-sm font-semibold text-muted-foreground">Per report</p>
-          <p className="mt-2 text-4xl font-bold">0.01 <span className="text-lg">test VUSD</span></p>
+          <p className="mt-2 text-4xl font-bold">{REPORT_PRICE} <span className="text-lg">test XLM</span></p>
           <p className="mt-3 text-sm text-muted-foreground">Exact payment · Stellar testnet · Fee-sponsored settlement</p>
           <a className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline" href={receipt} target="_blank" rel="noreferrer">View verified payment <ArrowUpRight size={16} /></a>
         </div>
       </div>
       <section className="mt-12 rounded-lg border border-border bg-card p-6 sm:p-8">
         <h2 className="flex items-center gap-2 text-xl font-bold"><Code2 size={23} /> Request a market report</h2>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">An unpaid request returns HTTP 402 and machine-readable payment terms. An x402-compatible client signs the exact transfer, submits it through the facilitator and receives the report when settlement succeeds.</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">An unpaid request returns HTTP 402 with the native XLM asset contract and the exact price in stroops. Fund a Stellar testnet account with test XLM, then let an x402-compatible client sign the transfer. The facilitator settles it and the API returns the report.</p>
         <pre className="mt-5 overflow-x-auto rounded-md bg-muted p-4 text-sm"><code>{`curl -i "${url}"`}</code></pre>
-        <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3">
+        <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div><dt className="text-muted-foreground">Method</dt><dd className="font-bold">GET</dd></div>
+          <div><dt className="text-muted-foreground">Price in stroops</dt><dd className="font-bold">{REPORT_AMOUNT}</dd></div>
           <div><dt className="text-muted-foreground">Parameter</dt><dd className="font-bold">market (numeric ID)</dd></div>
           <div><dt className="text-muted-foreground">Response</dt><dd className="font-bold">JSON market report</dd></div>
         </dl>
