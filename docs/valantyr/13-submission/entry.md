@@ -10,7 +10,7 @@ Valantyr helps prediction market traders check a disputed payout on Stellar. Rep
 
 I built and deployed Orakel before Full Orbit. The September 1, 2026 baseline already had the binary AMM, liquidity and claims, bonded disputes and multisig arbitration, Reflector integration, settlement bots, an event indexer and a trading app. Its July 25 mainnet deployment is part of Orakel's history. [Pre-hackathon revision](https://github.com/aditya-17-eth/Orakel/tree/61f7eead857dec4b4900d64365c3851bfa033ed0) · [Original mainnet deployment](../../../README.md#original-orakel--stellar-mainnet)
 
-For Full Orbit, I extended Orakel into Valantyr on a separate Stellar testnet deployment. The event work includes on-chain evidence commitments and persistent receipts, settlement replay, accounting and indexer fixes, the redesigned trading experience and live judge markets, plus the public x402 API and a separate Smart Account Kit and Protocol 27 pilot. [README disclosure and verification links](../../../README.md#full-orbit-scope-and-reuse-disclosure) · [Pinned source comparison](https://github.com/aditya-17-eth/Orakel/compare/61f7eead857dec4b4900d64365c3851bfa033ed0...80be6297745b4919dbc7367d170ed2bfac4189e0)
+For Full Orbit, I extended Orakel into Valantyr on a separate Stellar testnet deployment. The event work includes on-chain evidence commitments and persistent receipts, settlement replay, accounting and indexer fixes, the redesigned trading experience and live judge markets, plus the public x402 API and a separate Smart Account Kit and Protocol 27 pilot. [README disclosure and verification links](../../../README.md#full-orbit-scope-and-reuse-disclosure) · [Pinned source comparison](https://github.com/aditya-17-eth/Orakel/compare/61f7eead857dec4b4900d64365c3851bfa033ed0...4b0cc448a83b124adb3b2f5874a41fe2ec0e0192)
 
 ## Settlement demo
 
@@ -35,9 +35,9 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 **Stellar testnet contract** [CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT](https://stellar.expert/explorer/testnet/contract/CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT)
 
-**Source release** [Valantyr Full Orbit release branch](https://github.com/aditya-17-eth/Orakel/tree/valantyr/full-orbit-release)
+**Public source** [Valantyr on GitHub](https://github.com/aditya-17-eth/Orakel)
 
-**Demo video** [Download the narrated 141-second walkthrough](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Release and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)
+**Videos** [59-second launch video](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [141-second narrated demo](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Release and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)
 
 The testnet also offers [Gold #7](https://orakel-one.vercel.app/market/7) and [Nvidia xStock #8](https://orakel-one.vercel.app/market/8). Their [published rules](../12-validation/non-crypto-markets.md) pin the exact Reflector gold tick and the completed, traded Kraken NVDAx/USD hourly candle. These are open listings with future observation times.
 
@@ -54,7 +54,7 @@ The saved transactions are from testnet rehearsals with valueless VUSD. The oper
 ## Owner review before sending
 
 - Confirm eligibility and registration against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
-- Use the release branch as the source link and include the reuse disclosure above in the portal entry.
+- Use the default GitHub repository as the source link and include the reuse disclosure above in the portal entry.
 - The narrated demo and optional captions are public release assets. The video digest matches the local export.
 - The source release is public and the deployed app passed its historical and open-market checks. Portal submission remains pending.
 - Market 6 is open and its creation event is indexed. Keep the Windows indexer host awake and online and ensure a keeper captures the exact January 3 observation.
