@@ -48,4 +48,4 @@ The winning trader and liquidity provider redeem independently. A verifier check
 | [12 · Validation](12-validation/README.md) · [Measurements](12-validation/measurements.md) | Rebuild the software and reconcile costs and payouts |
 | [13 · Submission](13-submission/README.md) | Review testnet evidence and outstanding release decisions |
 
-**Release boundary.** Testnet only. Existing Orakel contracts, historical criteria, older claims and unrelated work remain in place. No public launch, registry publication, independent audit or portal submission is implied.
+**Release boundary.** Testnet only. The [Stellar Registry listing](12-validation/p1.md#stellar-registry) points to the existing Valantyr deployment. Existing Orakel contracts, historical criteria, older claims and unrelated work remain in place. No mainnet launch, independent audit or portal submission is implied.
