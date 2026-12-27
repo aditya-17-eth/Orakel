@@ -4,19 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
-  Orakel design tokens — extracted from the brand/UI-kit designs
-  (frontend/frontend-designs). Dark-only "terminal" surface: near-black
-  backgrounds, Signal Violet (#7B74FF) accent, Space Grotesk UI + JetBrains
-  Mono numerics. Green/red are semantic (Yes/No) and always paired with a
-  label in the UI — never color alone.
-*/
-
+/* Valantyr — see docs/valantyr/11-brand/tokens.json */
 @theme inline {
   /* Fonts (wired to next/font CSS vars set in layout.tsx) */
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-  --font-heading: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-heading: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
 
   /* Brand surfaces */
   --color-background: var(--background);
@@ -64,63 +57,35 @@
   --color-chart-4: var(--muted-fg);
   --color-chart-5: var(--dim);
 
-  /* Radii — cards 16, inner 14, controls 10, pills full */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
 }
 
 :root {
-  --background: #0e0f13;
-  --background-deep: #0b0c10;
-  --foreground: #f2f3f5;
-  --surface: #14161c;
-  --surface-raised: #1f232b;
-
-  --secondary-fg: #b9bec8;
-  --muted-fg: #8a8f9c;
-  --dim: #5c6270;
-
-  --border: #1f232b;
-  --border-strong: #2a2f3a;
-  --border-stronger: #3a3f4a;
-
-  --primary: #7b74ff;
-  --primary-hover: #9a95ff;
-  --primary-foreground: #0e0f13;
-
-  --yes: #35d98a;
-  --yes-strong: #3fe0a0;
-  --no: #ff5a65;
-  --no-strong: #ff6b7a;
-  --warning: #e8b84b;
-  --lime: #b6ff3c;
-}
-
-/* Design is dark-only; keep .dark identical so shadcn's dark: variants match. */
-.dark {
-  --background: #0e0f13;
-  --background-deep: #0b0c10;
-  --foreground: #f2f3f5;
-  --surface: #14161c;
-  --surface-raised: #1f232b;
-  --secondary-fg: #b9bec8;
-  --muted-fg: #8a8f9c;
-  --dim: #5c6270;
-  --border: #1f232b;
-  --border-strong: #2a2f3a;
-  --border-stronger: #3a3f4a;
-  --primary: #7b74ff;
-  --primary-hover: #9a95ff;
-  --primary-foreground: #0e0f13;
-  --yes: #35d98a;
-  --yes-strong: #3fe0a0;
-  --no: #ff5a65;
-  --no-strong: #ff6b7a;
-  --warning: #e8b84b;
-  --lime: #b6ff3c;
+  --background: #f3f7f6;
+  --background-deep: #e8f0ef;
+  --foreground: #102d38;
+  --surface: #ffffff;
+  --surface-raised: #e9f1f0;
+  --secondary-fg: #294953;
+  --muted-fg: #49656d;
+  --dim: #526b73;
+  --border: #d2e1de;
+  --border-strong: #a6bfbc;
+  --border-stronger: #739693;
+  --primary: #2265d8;
+  --primary-hover: #154caa;
+  --primary-foreground: #ffffff;
+  --yes: #00796f;
+  --yes-strong: #00635a;
+  --no: #af3344;
+  --no-strong: #9b2337;
+  --warning: #874106;
+  --dispute: #b65a08;
+  --lime: #00796f;
 }
 
 @layer base {
@@ -129,22 +94,31 @@
   }
   html {
     @apply font-sans;
-    color-scheme: dark;
+    color-scheme: light;
     scroll-behavior: smooth;
   }
   body {
     @apply bg-background text-foreground antialiased;
-    min-width: 320px;
+    min-width: 0;
     overflow-x: clip;
-    -webkit-tap-highlight-color: rgba(123, 116, 255, 0.16);
+    -webkit-tap-highlight-color: rgba(34, 101, 216, 0.16);
     touch-action: manipulation;
   }
+  main, main > *, main section {
+    min-width: 0;
+  }
+  body :where(h1, h2, h3, dd, p) {
+    overflow-wrap: anywhere;
+  }
+  html {
+    scroll-padding-bottom: 5rem;
+  }
   ::selection {
-    background: rgba(123, 116, 255, 0.32);
+    background: rgba(34, 101, 216, 0.16);
     color: var(--foreground);
   }
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 3px solid var(--primary);
     outline-offset: 3px;
   }
   /* Tabular, aligned numerics everywhere mono is used */
@@ -153,7 +127,7 @@
   }
 }
 
-/* Thin, unobtrusive scrollbars matching the terminal surface */
+/* Thin, unobtrusive scrollbars matching the reading surface */
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
@@ -169,8 +143,8 @@
   }
   .signal-grid {
     background-image:
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      linear-gradient(rgba(16, 45, 56, 0.075) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(16, 45, 56, 0.075) 1px, transparent 1px);
     background-size: 48px 48px;
     mask-image: linear-gradient(to bottom, black, transparent 92%);
   }

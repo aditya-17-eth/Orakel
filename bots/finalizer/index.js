@@ -5,7 +5,7 @@
 // permissionless and needs only XLM for fees (no bond).
 //
 // A market is finalizable when state == Proposed and
-// proposal_time + dispute_window < now. Because our client clock and the
+// proposal_time + dispute_window <= now. Because our client clock and the
 // scan are a step behind the chain, two contract errors are expected and
 // handled specifically (codes confirmed in the contract's Error enum):
 //   #13 NothingProposed   -> already finalized/disputed by someone else since
@@ -16,7 +16,8 @@
 
 import { simulate, invoke, InvokeError, sendTelegram, loadKeypair } from '../shared/index.js';
 import { u64 } from '../shared/scval.js';
-import { CONTRACT_ID } from '../shared/config.js';
+import { CONTRACT_ID, checkDeployment, deployment } from '../shared/config.js';
+import { finalizable, verifyAbi } from '../shared/settlement.js';
 
 const LOOP_MS = 60_000;
 const HEARTBEAT_MS = 10 * 60_000;
@@ -34,8 +35,7 @@ function nowSeconds() {
 
 /** Is this market a Proposed market whose dispute window has closed? */
 function isFinalizable(m) {
-  return m.state === MARKET_STATE_PROPOSED
-    && nowSeconds() >= Number(m.proposal_time) + Number(m.dispute_window);
+  return finalizable(m, nowSeconds());
 }
 
 async function finalizeMarket(id) {
@@ -65,6 +65,7 @@ async function runPass() {
     let m;
     try {
       m = await simulate(CONTRACT_ID, 'get_market', [u64(id)]);
+      verifyAbi(m, deployment.abi);
     } catch (err) {
       await sendTelegram(`❌ finalizer read failed for market ${id}: ${err?.message ?? err}`);
       continue;
@@ -91,6 +92,7 @@ async function loop() {
 }
 
 async function main() {
+  checkDeployment();
   finalizer = loadKeypair('FINALIZER_SECRET');
   lastHeartbeat = Date.now();
   await sendTelegram(`🚀 finalizer started as ${finalizer.publicKey()}`);

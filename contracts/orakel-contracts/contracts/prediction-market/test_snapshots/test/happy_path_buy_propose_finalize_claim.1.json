@@ -310,6 +310,9 @@
                 },
                 {
                   "u32": 0
+                },
+                {
+                  "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
                 }
               ]
             }
@@ -777,8 +780,8 @@
                       },
                       "val": {
                         "i128": {
-                          "hi": -1,
-                          "lo": 18446744073699552528
+                          "hi": 0,
+                          "lo": 912
                         }
                       }
                     },
@@ -803,6 +806,14 @@
                         "symbol": "disputer"
                       },
                       "val": "void"
+                    },
+                    {
+                      "key": {
+                        "symbol": "evidence_hash"
+                      },
+                      "val": {
+                        "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
+                      }
                     },
                     {
                       "key": {
@@ -1025,6 +1036,150 @@
                           "hi": 0,
                           "lo": 0
                         }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "ext": "v0"
+          },
+          1036800
+        ]
+      ],
+      [
+        {
+          "contract_data": {
+            "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+            "key": {
+              "vec": [
+                {
+                  "symbol": "Receipt"
+                },
+                {
+                  "u64": 0
+                }
+              ]
+            },
+            "durability": "persistent"
+          }
+        },
+        [
+          {
+            "last_modified_ledger_seq": 0,
+            "data": {
+              "contract_data": {
+                "ext": "v0",
+                "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4",
+                "key": {
+                  "vec": [
+                    {
+                      "symbol": "Receipt"
+                    },
+                    {
+                      "u64": 0
+                    }
+                  ]
+                },
+                "durability": "persistent",
+                "val": {
+                  "map": [
+                    {
+                      "key": {
+                        "symbol": "arbiter"
+                      },
+                      "val": "void"
+                    },
+                    {
+                      "key": {
+                        "symbol": "bond"
+                      },
+                      "val": {
+                        "i128": {
+                          "hi": 0,
+                          "lo": 500000000
+                        }
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "disputer"
+                      },
+                      "val": "void"
+                    },
+                    {
+                      "key": {
+                        "symbol": "evidence_hash"
+                      },
+                      "val": {
+                        "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "final_outcome"
+                      },
+                      "val": {
+                        "u32": 0
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "initial_pool_payout"
+                      },
+                      "val": {
+                        "i128": {
+                          "hi": 0,
+                          "lo": 9117468124
+                        }
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "market_id"
+                      },
+                      "val": {
+                        "u64": 0
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "proposal_time"
+                      },
+                      "val": {
+                        "u64": 20001
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "proposed_outcome"
+                      },
+                      "val": {
+                        "u32": 0
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "proposer"
+                      },
+                      "val": {
+                        "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMDR4"
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "resolution_ledger"
+                      },
+                      "val": {
+                        "u32": 0
+                      }
+                    },
+                    {
+                      "key": {
+                        "symbol": "resolved_at"
+                      },
+                      "val": {
+                        "u64": 23601
                       }
                     }
                   ]
@@ -2661,6 +2816,9 @@
                 },
                 {
                   "u32": 0
+                },
+                {
+                  "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
                 }
               ]
             }
@@ -2781,6 +2939,29 @@
             ],
             "data": {
               "u32": 0
+            }
+          }
+        }
+      },
+      "failed_call": false
+    },
+    {
+      "event": {
+        "ext": "v0",
+        "contract_id": "0000000000000000000000000000000000000000000000000000000000000004",
+        "type_": "contract",
+        "body": {
+          "v0": {
+            "topics": [
+              {
+                "symbol": "evidence"
+              },
+              {
+                "u64": 0
+              }
+            ],
+            "data": {
+              "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
             }
           }
         }
@@ -3502,8 +3683,8 @@
                   },
                   "val": {
                     "i128": {
-                      "hi": -1,
-                      "lo": 18446744073699552528
+                      "hi": 0,
+                      "lo": 912
                     }
                   }
                 },
@@ -3528,6 +3709,14 @@
                     "symbol": "disputer"
                   },
                   "val": "void"
+                },
+                {
+                  "key": {
+                    "symbol": "evidence_hash"
+                  },
+                  "val": {
+                    "bytes": "4242424242424242424242424242424242424242424242424242424242424242"
+                  }
                 },
                 {
                   "key": {

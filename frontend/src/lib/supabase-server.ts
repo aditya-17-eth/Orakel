@@ -29,4 +29,7 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   return cached;
 }
 
-export const CONTRACT_ID = process.env.NEXT_PUBLIC_ORAKEL_CONTRACT_ID || "";
+// Re-exported from the network preset so indexed reads filter on exactly the
+// contract the rest of the app is pointed at. Switching NETWORK therefore
+// isolates the two networks' rows automatically — no migration or wipe needed.
+export { CONTRACT_ID } from "./networks";

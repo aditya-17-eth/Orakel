@@ -5,16 +5,21 @@ import { toast } from "sonner";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
-  buildBuyTx,
-  buildSellTx,
+  prepareTrade,
   submitSignedTx,
   getUsdcBalance,
   displayYesFraction,
   getFeeBps,
+  NoQuoteError,
 } from "@/lib/contract";
-import { config, USDC_TO_stroop } from "@/lib/stellar";
+import {
+  config,
+  DEFAULT_SLIPPAGE_BPS,
+  ASSET_LABEL as USDC_LABEL,
+} from "@/lib/stellar";
 import { ParsedMarket, ParsedPosition, MarketState } from "@/lib/types";
 import { cents, usd } from "@/lib/format";
+import { formatUnits, parseUnits } from "@/lib/trade-quote";
 import { cn } from "@/lib/utils";
 
 type TradeError =
@@ -22,6 +27,7 @@ type TradeError =
   | { kind: "wallet-locked" }
   | { kind: "insufficient-balance"; balance: number | null }
   | { kind: "simulation"; detail: string }
+  | { kind: "slippage" }
   | { kind: "timeout"; hash?: string }
   | { kind: "generic"; detail: string };
 
@@ -30,9 +36,25 @@ const ERROR_COPY: Record<TradeError["kind"], { title: string }> = {
   "wallet-locked": { title: "Wallet locked" },
   "insufficient-balance": { title: "Insufficient balance" },
   simulation: { title: "Trade can’t be completed" },
+  slippage: { title: "Price moved" },
   timeout: { title: "Confirmation timed out" },
   generic: { title: "Something went wrong" },
 };
+
+// The asset label follows the selected deployment.
+const SLIPPAGE_LABEL = `${(DEFAULT_SLIPPAGE_BPS / 100).toFixed(
+  DEFAULT_SLIPPAGE_BPS % 100 === 0 ? 0 : 2
+)}%`;
+
+/**
+ * The contract's `SlippageExceeded = 20` revert, which Soroban surfaces as
+ * `Error(Contract, #20)` inside the simulation error string.
+ */
+const SLIPPAGE_EXCEEDED_CODE = 20;
+function isSlippageRevert(message: string): boolean {
+  const m = /Error\(Contract,\s*#(\d+)\)/.exec(message);
+  return m ? Number(m[1]) === SLIPPAGE_EXCEEDED_CODE : false;
+}
 
 function errorMessage(e: TradeError): string {
   switch (e.kind) {
@@ -42,10 +64,12 @@ function errorMessage(e: TradeError): string {
       return "Your wallet is locked. Unlock it, then submit the order again.";
     case "insufficient-balance":
       return e.balance != null
-        ? `You have ${usd(e.balance)} test USDC — not enough for this order.`
-        : "You don’t have enough test USDC for this order.";
+        ? `You have ${e.balance.toFixed(7)} ${USDC_LABEL}. This order exceeds the available balance.`
+        : `You don’t have enough ${USDC_LABEL} for this order.`;
     case "simulation":
       return `The network rejected the trade: ${e.detail}`;
+    case "slippage":
+      return `The price moved by more than ${SLIPPAGE_LABEL} while the order was being prepared, so it was not filled. Try again to get a fresh quote.`;
     case "timeout":
       return "The network didn’t confirm in time. Check your wallet history before retrying.";
     case "generic":
@@ -75,26 +99,23 @@ export function TradePanel({
 
   const yes = displayYesFraction(market);
   const price = side === "yes" ? yes : 1 - yes;
-  const effPrice = Math.min(Math.max(price, 0.0001), 0.9999);
+  const input = parseUnits(amount);
+  const quoteKey = [address, market.id, mode, side, input, market.yesReserve, market.noReserve].join("/");
+  type Preview = Awaited<ReturnType<typeof prepareTrade>>;
+  const [result, setResult] = useState<{ key: string; preview?: Preview; problem?: string } | null>(null);
+  const current = result?.key === quoteKey ? result : null;
+  const [now, setNow] = useState(0);
+  const preview = current?.preview && now < current.preview.validUntil ? current.preview : undefined;
   const amountNum = Number(amount) || 0;
   // Fees are taken from the input (protocol + LP); the rest is invested.
   const feeAmount = feeBps != null ? (amountNum * feeBps) / 10000 : 0;
-  const invest = Math.max(0, amountNum - feeAmount);
-  const estShares = invest / effPrice;
-  const potentialPayout = estShares; // each winning share redeems for 1 USDC
-
-  // Sell side: `amount` is a share count. Proceeds ≈ shares × price, less fees
-  // (an estimate — the pool's closed-form + slippage set the exact amount).
-  const sideShares = side === "yes" ? position?.yes ?? 0 : position?.no ?? 0;
-  const grossProceeds = amountNum * effPrice;
-  const estProceeds = Math.max(0, grossProceeds - (feeBps != null ? (grossProceeds * feeBps) / 10000 : 0));
+  const held = position?.raw[side] ?? 0n;
+  const overSell = mode === "sell" && input != null && input > held;
 
   // Read the clock in an effect (not during render) to keep render pure.
-  const [now, setNow] = useState(0);
   useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(id);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -106,6 +127,25 @@ export function TradePanel({
     market.state === MarketState.Open &&
     (now === 0 || now < market.lockTime.getTime());
   const busy = phase !== "idle";
+
+  // Sign exactly the simulated envelope displayed to the trader. Ignore
+  // late results if the wallet, amount, side or market changed during RPC.
+  useEffect(() => {
+    if (!address || !connected || !input || !tradeable || overSell || busy) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        const fresh = await prepareTrade(mode, address!, market.id, input!, side === "yes");
+        if (!cancelled) setResult({ key: quoteKey, preview: fresh });
+      } catch (e) {
+        if (!cancelled) setResult({ key: quoteKey, problem: cleanSimError(String(e)) });
+      }
+      if (!cancelled) timer = setTimeout(refresh, 30000);
+    }
+    timer = setTimeout(refresh, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [address, connected, input, mode, side, market.id, quoteKey, tradeable, overSell, busy]);
 
   const buttonLabel =
     phase === "checking"
@@ -140,16 +180,13 @@ export function TradePanel({
       // 3) build + simulate
       let xdr: string;
       try {
-        xdr = await buildBuyTx(
-          address,
-          market.id,
-          USDC_TO_stroop(amountNum),
-          0n, // min shares out — slippage guard off for testnet demo
-          side === "yes"
-        );
+        if (!preview || Date.now() >= preview.validUntil) throw new NoQuoteError();
+        xdr = preview.xdr;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (/simulation/i.test(msg)) {
+        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
+          setError({ kind: "slippage" });
+        } else if (/simulation/i.test(msg)) {
           setError({ kind: "simulation", detail: cleanSimError(msg) });
         } else {
           setError({ kind: "generic", detail: msg });
@@ -189,13 +226,14 @@ export function TradePanel({
         }
       }
     } finally {
+      setResult(null);
       setPhase("idle");
     }
   }
 
   async function handleSell() {
     if (!connected || !address) return;
-    if (amountNum <= 0 || amountNum > sideShares) return;
+    if (!input || overSell) return;
     setError(null);
     try {
       setPhase("checking");
@@ -207,16 +245,13 @@ export function TradePanel({
 
       let xdr: string;
       try {
-        xdr = await buildSellTx(
-          address,
-          market.id,
-          USDC_TO_stroop(amountNum), // shares_in (7-decimal scale, same as USDC)
-          0n, // min amount out — slippage guard off for testnet demo
-          side === "yes"
-        );
+        if (!preview || Date.now() >= preview.validUntil) throw new NoQuoteError();
+        xdr = preview.xdr;
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (/simulation/i.test(msg)) {
+        if (e instanceof NoQuoteError || isSlippageRevert(msg)) {
+          setError({ kind: "slippage" });
+        } else if (/simulation/i.test(msg)) {
           setError({ kind: "simulation", detail: cleanSimError(msg) });
         } else {
           setError({ kind: "generic", detail: msg });
@@ -254,12 +289,13 @@ export function TradePanel({
         }
       }
     } finally {
+      setResult(null);
       setPhase("idle");
     }
   }
 
-  const overSell = mode === "sell" && amountNum > sideShares;
-  const submitDisabled = busy || amountNum <= 0 || overSell;
+  const submitDisabled = busy || !input || !preview || now >= preview.validUntil || overSell;
+  const unit = mode === "buy" ? "shares" : USDC_LABEL;
 
   return (
     <div className="rounded-xl border border-border bg-surface p-5">
@@ -272,6 +308,8 @@ export function TradePanel({
         {(["buy", "sell"] as const).map((m) => (
           <button
             key={m}
+            aria-pressed={mode === m}
+            disabled={busy}
             onClick={() => {
               setMode(m);
               setAmount("");
@@ -297,6 +335,8 @@ export function TradePanel({
           return (
             <button
               key={s}
+              aria-pressed={active}
+              disabled={busy}
               onClick={() => setSide(s)}
               className={cn(
                 "rounded-lg border py-3 text-center transition-colors",
@@ -325,81 +365,87 @@ export function TradePanel({
 
       {/* Amount */}
       <div className="mb-1.5 flex items-center justify-between">
-        <label className="font-mono text-[11px] uppercase tracking-wide text-dim">
-          {mode === "buy" ? "Amount (USDC)" : "Shares to sell"}
+        <label htmlFor="order-quantity" className="font-mono text-[11px] uppercase tracking-wide text-dim">
+          {mode === "buy" ? `Amount (${USDC_LABEL})` : "Shares to sell"}
         </label>
         {mode === "sell" && (
           <button
+            disabled={busy}
             onClick={() => {
-              setAmount(sideShares > 0 ? String(sideShares) : "");
+              setAmount(held > 0n ? formatUnits(held) : "");
               setError(null);
             }}
             className="font-mono text-[11px] text-primary hover:text-primary-hover"
           >
-            Max {sideShares.toFixed(2)}
+            Max {formatUnits(held)}
           </button>
         )}
       </div>
       <div className="mb-4 flex items-center gap-2">
-        <div className="flex flex-1 items-center rounded-lg border border-border-strong bg-background px-3">
-          {mode === "buy" && <span className="font-mono text-sm text-dim">$</span>}
+        <div className="flex min-w-0 flex-1 items-center rounded-lg border border-border-strong bg-background px-3">
+          {mode === "buy" && USDC_LABEL !== "test VUSD" && <span className="font-mono text-sm text-dim">$</span>}
           <input
+            id="order-quantity"
             inputMode="decimal"
             placeholder="0.00"
             value={amount}
             onChange={(e) => {
-              setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+              setAmount(e.target.value);
               setError(null);
             }}
-            disabled={!tradeable}
-            className="w-full bg-transparent px-2 py-2.5 font-mono text-sm text-foreground placeholder:text-dim focus:outline-none disabled:opacity-50"
+            disabled={!tradeable || busy}
+            className="min-w-0 w-full bg-transparent px-2 py-2.5 font-mono text-sm text-foreground placeholder:text-dim focus:outline-none disabled:opacity-50"
           />
         </div>
         <div className="w-[92px] rounded-lg border border-border-strong bg-background px-2 py-2.5 text-center font-mono text-xs text-muted-fg">
-          {mode === "buy"
-            ? estShares > 0
-              ? `${estShares.toFixed(0)} sh`
-              : "— sh"
-            : amountNum > 0
-              ? usd(estProceeds)
-              : "$—"}
+          {mode === "buy" ? USDC_LABEL : "shares"}
         </div>
       </div>
 
       {/* Breakdown */}
       <div className="mb-4 space-y-2 font-mono text-[12px]">
-        <Line label="Avg. price" value={cents(price)} />
+        <Line label="Spot price" value={cents(price)} />
+        <div role="status">
+          <Line label="Simulated output" value={preview ? formatUnits(preview.quoted) + " " + unit : "—"} />
+          <Line label="Minimum received" value={preview ? formatUnits(preview.minOut) + " " + unit : "—"} />
+          {amount && !input && <p className="mt-2 text-warning">Enter a positive amount with up to seven decimal places.</p>}
+          {connected && tradeable && input && !overSell && !preview && (
+            <p className="break-words text-muted-fg">{current?.problem ?? "Requesting a quote…"}</p>
+          )}
+        </div>
+        {preview && now > 0 && !busy && <p className="text-xs text-primary">Quote valid for {Math.ceil((preview.validUntil - now) / 1000)}s · Refreshes automatically</p>}
         {mode === "buy" ? (
           <>
-            <Line label="Est. shares" value={estShares > 0 ? estShares.toFixed(1) : "—"} />
             {feeBps != null && (
               <Line
-                label={`Fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
-                value={amountNum > 0 ? usd(feeAmount) : "—"}
+                label={`Est. fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
+                value={input ? (USDC_LABEL === "test VUSD" ? feeAmount.toFixed(7) + " VUSD" : usd(feeAmount)) : "—"}
               />
             )}
+            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
             <div className="h-px bg-border" />
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2 [overflow-wrap:anywhere]">
               <span className="text-secondary-fg">Potential payout</span>
               <span className="font-semibold text-yes">
-                {potentialPayout > 0 ? usd(potentialPayout) : "—"}
+                {preview ? formatUnits(preview.quoted) + " " + USDC_LABEL : "—"}
               </span>
             </div>
           </>
         ) : (
           <>
-            <Line label="You hold" value={`${sideShares.toFixed(2)} sh`} />
+            <Line label="You hold" value={`${formatUnits(held)} sh`} />
             {feeBps != null && (
               <Line
-                label={`Fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
+                label={`Est. fee (${(feeBps / 100).toFixed(feeBps % 100 === 0 ? 0 : 2)}%)`}
                 value="from proceeds"
               />
             )}
+            <Line label="Max slippage" value={SLIPPAGE_LABEL} />
             <div className="h-px bg-border" />
-            <div className="flex justify-between">
-              <span className="text-secondary-fg">Est. proceeds</span>
+            <div className="flex flex-wrap justify-between gap-2 [overflow-wrap:anywhere]">
+              <span className="text-secondary-fg">Simulated proceeds</span>
               <span className="font-semibold text-foreground">
-                {amountNum > 0 ? `≈ ${usd(estProceeds)}` : "—"}
+                {preview ? formatUnits(preview.quoted) + " " + USDC_LABEL : "—"}
               </span>
             </div>
           </>
@@ -414,7 +460,7 @@ export function TradePanel({
         </div>
       ) : !connected ? (
         <button
-          onClick={() => void connect().catch(() => {})}
+          onClick={() => void connect().catch(() => toast.error("Wallet connection cancelled or unavailable."))}
           disabled={connecting}
           className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
@@ -432,7 +478,7 @@ export function TradePanel({
           </button>
           {overSell && (
             <p className="mt-2 text-center font-mono text-[11px] text-no">
-              You only hold {sideShares.toFixed(2)} {side} shares.
+              You only hold {formatUnits(held)} {side} shares.
             </p>
           )}
         </>
@@ -443,7 +489,7 @@ export function TradePanel({
 
 function Line({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between">
+    <div className="flex flex-wrap justify-between gap-x-2 [overflow-wrap:anywhere]">
       <span className="text-muted-fg">{label}</span>
       <span className="text-foreground">{value}</span>
     </div>

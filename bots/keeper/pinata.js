@@ -10,6 +10,21 @@ import { PINATA_JWT } from '../shared/config.js';
 
 const PINATA_URL = 'https://api.pinata.cloud/pinning/pinJSONToIPFS';
 
+// File upload preserves the byte commitment. A JSON pin can reserialize it.
+export async function pinBytes(bytes, hash) {
+  if (!PINATA_JWT) return null;
+  const form = new FormData();
+  form.set('file', new Blob([bytes], { type: 'application/json' }), hash + '.json');
+  const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
+    method: 'POST', body: form, signal: AbortSignal.timeout(15000),
+    headers: { Authorization: 'Bearer ' + PINATA_JWT },
+  });
+  if (!response.ok) throw new PinataError('File pin failed with HTTP ' + response.status);
+  const { IpfsHash } = await response.json();
+  if (!IpfsHash) throw new PinataError('No CID returned');
+  return IpfsHash;
+}
+
 export class PinataError extends Error {
   constructor(message, { cause } = {}) {
     super(message, cause ? { cause } : undefined);
@@ -28,7 +43,7 @@ export async function pinEvidence(bundle, name = 'orakel-evidence') {
   let res;
   try {
     res = await fetch(PINATA_URL, {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${PINATA_JWT}` },
       body: JSON.stringify({ pinataMetadata: { name }, pinataContent: bundle }),
     });

@@ -1,27 +1,27 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ClientOnlyWalletProvider } from "@/components/ClientOnlyWalletProvider";
 
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
+const plexSans = IBM_Plex_Sans({
+  variable: "--font-plex-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-plex-mono",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "Orakel — Prediction Markets on Stellar",
+  title: "Valantyr · Prediction markets on Stellar",
   description:
-    "Binary prediction markets with CPMM trading, optimistic resolution, and USDC settlement on Stellar.",
+    "Every outcome has a record. Trade on Stellar, inspect proposal evidence and trace a disputed market through payout.",
 };
 
 export default function RootLayout({
@@ -33,7 +33,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`dark ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${plexSans.variable} ${plexMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <a
@@ -44,12 +44,12 @@ export default function RootLayout({
         </a>
         <ClientOnlyWalletProvider>
           <Navbar />
-          <main id="main-content" className="flex-1 pb-20 md:pb-0">
+          <main id="main-content" className="flex-1 pb-20 lg:pb-0">
             {children}
           </main>
           <Footer />
         </ClientOnlyWalletProvider>
-        <Toaster theme="dark" position="bottom-right" />
+        <Toaster theme="light" position="bottom-right" />
       </body>
     </html>
   );

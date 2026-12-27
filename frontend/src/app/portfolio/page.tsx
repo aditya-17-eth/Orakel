@@ -1,5 +1,10 @@
 "use client";
 
+import { estimateBasis, indexedFlow } from "@/lib/events";
+import { formatUnits, poolShare } from "@/lib/trade-quote";
+import { WalletConnect } from "@/components/WalletConnect";
+import { ASSET_LABEL, NETWORK_LABEL } from "@/lib/stellar";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -18,13 +23,14 @@ import {
   getMarketCount,
   getMarket,
   getUserPosition,
+  getUserLpShares,
   getUsdcBalance,
   displayYesFraction,
   claimablePayout,
 } from "@/lib/contract";
 import { fetchActivity } from "@/lib/api";
 import type { ActivityItem } from "@/app/api/portfolio/[address]/activity/route";
-import { ParsedMarket } from "@/lib/types";
+import { MarketState, ParsedMarket } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OutcomePill } from "@/components/market/primitives";
 import { LogoMark } from "@/components/Logo";
@@ -39,73 +45,103 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+function valueLabel(n: number) {
+  return ASSET_LABEL === "test VUSD"
+    ? n.toLocaleString("en-US", { maximumFractionDigits: 7 }) + " VUSD" : usd(n);
+}
+
+interface LiquidityHolding {
+  market: ParsedMarket;
+  shares: bigint;
+  payout: bigint | null;
+}
+
 interface Holding {
   market: ParsedMarket;
   side: "yes" | "no";
-  shares: number;
+  yes: bigint;
+  no: bigint;
   spent: number;
-  entry: number; // fraction
   current: number; // fraction
   markValue: number;
-  pnl: number;
-  pnlPct: number;
   claimable: number; // USDC redeemable now (resolved winning side)
 }
 
 export default function PortfolioPage() {
-  const { address, connected, connecting, connect } = useWallet();
+  const { address, ready } = useWallet();
+  const [revision, setRevision] = useState(0);
+  if (!ready) return <div role="status" className="mx-auto max-w-[1320px] px-5 py-12">Checking wallet…</div>;
+  if (!address) return (
+    <section className="mx-auto max-w-[1320px] px-4 py-8 sm:px-10 sm:py-12">
+      <p className="mb-2 font-mono text-xs text-primary">Stellar {NETWORK_LABEL} · {ASSET_LABEL}</p>
+      <h1 className="text-4xl font-semibold tracking-[-.045em] sm:text-5xl">Portfolio</h1>
+      <div className="mt-7 grid items-center gap-8 rounded-2xl border bg-surface px-6 py-10 sm:p-12 md:grid-cols-2">
+        <div>
+          <LogoMark size={44}/>
+          <h2 className="mt-6 text-2xl font-semibold tracking-tight">Check your positions</h2>
+          <p className="mb-6 mt-2 max-w-sm leading-relaxed text-muted-fg">Connect a Stellar wallet to view your balance, open positions and available payouts.</p>
+          <WalletConnect/>
+        </div>
+        <div className="rounded-xl bg-background px-5 py-7 sm:p-8">
+          <h2 className="text-lg font-semibold">Exploring without a wallet?</h2>
+          <p className="my-3 text-sm leading-relaxed text-muted-fg">Follow a trader’s testnet claim or compare the evidence behind two outcomes.</p>
+          <Link className="inline-flex min-h-11 items-center font-medium text-primary hover:underline" href="/#records">Inspect the testnet records →</Link>
+        </div>
+      </div>
+    </section>
+  );
+  return <Portfolio key={address + revision} address={address} retry={() => setRevision(n => n + 1)}/>;
+}
 
-  const [loading, setLoading] = useState(false);
+function Portfolio({address, retry}: {address: string; retry: () => void}) {
+  const [failed, setFailed] = useState(false);
+
+  const [loading, setLoading] = useState(true);
   const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [liquidity, setLiquidity] = useState<LiquidityHolding[]>([]);
   const [balance, setBalance] = useState<number | null>(null);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [markets, setMarkets] = useState<Map<string, ParsedMarket>>(new Map());
   const [activityConfigured, setActivityConfigured] = useState(true);
 
   useEffect(() => {
-    if (!connected || !address) {
-      setHoldings([]);
-      setActivity([]);
-      return;
-    }
     let cancelled = false;
-    (async () => {
-      setLoading(true);
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
       try {
-        const count = await getMarketCount();
+        const count = await getMarketCount(true);
         const marketMap = new Map<string, ParsedMarket>();
         const hs: Holding[] = [];
-        for (let i = 0; i < count; i++) {
-          const m = await getMarket(i);
-          if (!m) continue;
+        const pools: LiquidityHolding[] = [];
+        for (let i = 0; i < count && !cancelled; i++) {
+          const [m, pos, lp] = await Promise.all([
+            getMarket(i), getUserPosition(i, address, true), getUserLpShares(i, address),
+          ]);
+          if (!m) throw new Error("Could not read a market");
           marketMap.set(String(m.id), m);
-          const pos = await getUserPosition(i, address);
+          if (lp == null) throw new Error("Could not read LP balance");
+          if (lp > 0n) pools.push({
+            market: m, shares: lp,
+            payout: m.state === MarketState.Resolved ? poolShare(m.poolRaw, lp, m.lpRaw) : null
+          });
           if (!pos || (pos.yes <= 0 && pos.no <= 0)) continue;
           // Resolved markets settle to the outcome price, not the (zeroed) AMM.
           const yesP = displayYesFraction(m);
           const isYes = pos.yes >= pos.no;
-          const shares = isYes ? pos.yes : pos.no;
           const current = isYes ? yesP : 1 - yesP;
-          const totalShares = pos.yes + pos.no;
-          const entry = totalShares > 0 ? pos.spent / totalShares : 0;
-          const markValue = pos.yes * yesP + pos.no * (1 - yesP);
-          const pnl = markValue - pos.spent;
+          const markValue = m.state === MarketState.Resolved ? claimablePayout(m, pos) : pos.yes * yesP + pos.no * (1 - yesP);
           hs.push({
             market: m,
             side: isYes ? "yes" : "no",
-            shares,
+            yes: pos.raw.yes,
+            no: pos.raw.no,
             spent: pos.spent,
-            entry,
             current,
             markValue,
-            pnl,
-            pnlPct: pos.spent > 0 ? pnl / pos.spent : 0,
             claimable: claimablePayout(m, pos),
           });
         }
         if (cancelled) return;
-        setMarkets(marketMap);
-        setHoldings(hs);
 
         const [bal, act] = await Promise.all([
           getUsdcBalance(address),
@@ -115,57 +151,70 @@ export default function PortfolioPage() {
           })),
         ]);
         if (cancelled) return;
+        setFailed(false);
+        setMarkets(marketMap);
+        setHoldings(hs);
+        setLiquidity(pools);
         setBalance(bal);
         setActivity(act.activity);
         setActivityConfigured(act.configured);
+      } catch {
+        if (!cancelled) setFailed(true);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          timer = setTimeout(poll, 20000);
+        }
       }
-    })();
+    }
+    function poll() {
+      if (!document.hidden) void refresh();
+      else timer = setTimeout(poll, 20000);
+    }
+    void refresh();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [address, connected]);
+  }, [address]);
 
-  const totals = useMemo(() => {
-    const marketValue = holdings.reduce((s, h) => s + h.markValue, 0);
-    const cost = holdings.reduce((s, h) => s + h.spent, 0);
-    return { marketValue, cost, unrealized: marketValue - cost };
-  }, [holdings]);
+  const positions = useMemo(() => {
+    const byMarket = new Map<string, ActivityItem[]>();
+    for (const item of activity) {
+      const items = byMarket.get(item.marketId) ?? [];
+      items.push(item);
+      byMarket.set(item.marketId, items);
+    }
+    return holdings.map(h => ({
+      ...h,
+      cost: estimateBasis(h, byMarket.get(String(h.market.id)) ?? []),
+    }));
+  }, [holdings, activity]);
+
+  const marketValue = positions.reduce((sum, h) => sum + h.markValue, 0);
+  const cost = positions.some(h => h.cost == null)
+    ? null : positions.reduce((sum, h) => sum + (h.cost ?? 0), 0);
+  const unrealized = cost == null ? null : marketValue - cost;
 
   const totalClaimable = useMemo(
     () => holdings.reduce((s, h) => s + h.claimable, 0),
     [holdings]
   );
 
-  const flowSeries = useMemo(() => buildFlowSeries(activity), [activity]);
+  const flowSeries = useMemo(() => indexedFlow(activity), [activity]);
+  const intraday = flowSeries.length > 1 && flowSeries[flowSeries.length - 1].t - flowSeries[0].t < 86_400_000;
 
-  if (!connected) {
-    return (
-      <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
-        <h1 className="mb-6 text-2xl font-semibold tracking-[-0.02em]">Portfolio</h1>
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong py-20 text-center">
-          <LogoMark size={40} className="mb-4 text-dim" />
-          <div className="text-base font-semibold">Connect your wallet</div>
-          <p className="mt-1.5 max-w-sm text-sm text-muted-fg">
-            Connect a Stellar wallet to see your positions, P&amp;L, and activity.
-          </p>
-          <button
-            onClick={() => void connect().catch(() => {})}
-            disabled={connecting}
-            className="mt-5 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
-          >
-            {connecting ? "Connecting…" : "Connect wallet"}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (failed) return <section className="mx-auto max-w-xl px-5 py-24 text-center">
+    <h1 className="text-2xl font-semibold">Portfolio unavailable</h1>
+    <p className="my-4 text-muted-fg">Some market or position data couldn’t be read. Retry to calculate the full balance.</p>
+    <button className="min-h-11 font-semibold text-primary hover:underline" onClick={retry}>Retry</button>
+  </section>;
 
   return (
     <div className="mx-auto max-w-[1320px] px-5 py-8 sm:px-10">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Portfolio</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="mr-auto text-3xl font-semibold tracking-tight">Portfolio</h1>
+        <button className="min-h-11 rounded-lg border bg-surface px-4 text-sm font-medium text-primary disabled:opacity-50" onClick={retry} disabled={loading}>Refresh</button>
         {address && (
           <span className="rounded-full border border-border-strong px-3 py-1 font-mono text-[11px] text-dim">
             {truncateAddr(address)}
@@ -175,18 +224,42 @@ export default function PortfolioPage() {
 
       {/* Summary */}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SummaryStat label="Market value" value={loading ? null : usd(totals.marketValue)} />
+        <SummaryStat label="Outcome share value" value={loading ? null : valueLabel(marketValue)} />
         <SummaryStat
-          label="Unrealized P&L"
-          value={loading ? null : usd(totals.unrealized)}
-          tone={totals.unrealized >= 0 ? "yes" : "no"}
+          label="Est. unrealized P&L"
+          value={loading ? null : unrealized == null ? "—" : valueLabel(unrealized)}
+          tone={unrealized == null ? undefined : unrealized >= 0 ? "yes" : "no"}
         />
-        <SummaryStat label="Cost basis" value={loading ? null : usd(totals.cost)} />
+        <SummaryStat label="Est. cost basis" value={loading ? null : cost == null ? "—" : valueLabel(cost)} />
         <SummaryStat
-          label="USDC balance"
-          value={loading ? null : balance != null ? usd(balance) : "—"}
+          label={`${ASSET_LABEL} balance`}
+          value={loading ? null : balance != null ? valueLabel(balance) : "—"}
         />
       </div>
+
+      {!loading && positions.length > 0 && (
+        <p className="-mt-3 mb-6 text-xs leading-relaxed text-muted-fg">
+          {cost == null
+            ? "Cost and P&L are unavailable when LP activity or incomplete trade history prevents matching your shares."
+            : "Estimates use the average purchase cost of remaining shares on each side. LP holdings are valued separately."}
+        </p>
+      )}
+
+      {!loading && liquidity.length > 0 && (
+        <section className="mb-6 rounded-xl border bg-surface p-5">
+          <h2 className="text-xl font-semibold tracking-tight">Liquidity positions</h2>
+          <p className="mt-1 text-sm text-muted-fg">LP shares are separate from outcome shares. Select a market to manage liquidity or claim.</p>
+          <div className="mt-4 divide-y border-y">
+            {liquidity.map(({market, shares, payout}) => (
+              <Link key={market.id} href={"/market/" + market.id} className="flex flex-wrap items-center justify-between gap-2 py-4 text-sm hover:text-primary">
+                <span className="min-w-0 flex-auto font-medium">#{market.id} · {market.question}</span>
+                <span className="font-mono">{formatUnits(shares)} LP</span>
+                {payout != null && <span className="font-medium text-primary">Claim estimate · {formatUnits(payout)} {ASSET_LABEL} →</span>}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Claimable winnings */}
       {!loading && totalClaimable > 0 && (
@@ -194,7 +267,7 @@ export default function PortfolioPage() {
           <Trophy className="h-4 w-4 shrink-0 text-yes" />
           <div>
             <div className="text-sm font-semibold text-yes">
-              {usd(totalClaimable)} ready to claim
+              {totalClaimable.toFixed(7)} {ASSET_LABEL} ready to claim
             </div>
             <div className="text-xs text-muted-fg">
               Open a resolved market below to collect your winnings.
@@ -206,15 +279,16 @@ export default function PortfolioPage() {
       {/* Net settled flow over time */}
       <div className="mb-6 rounded-xl border border-border bg-surface p-5">
         <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
-          Net settled flow
+          Indexed collateral flow · {ASSET_LABEL}
         </div>
+        <p className="mb-3 text-xs leading-relaxed text-muted-fg">Trades, deposits and claims only. Opening liquidity and fees paid on LP withdrawal are absent from this wallet event stream.</p>
         {loading ? (
           <Skeleton className="h-[160px] w-full" />
         ) : flowSeries.length < 2 ? (
           <div className="flex h-[160px] items-center justify-center text-sm text-muted-fg">
             {activityConfigured
               ? "Not enough settled activity to chart yet."
-              : "Activity history unavailable — indexer not configured."}
+              : "Indexed activity is unavailable for this deployment."}
           </div>
         ) : (
           <div className="h-[160px] w-full">
@@ -227,17 +301,18 @@ export default function PortfolioPage() {
                   scale="time"
                   domain={["dataMin", "dataMax"]}
                   tickFormatter={(t) =>
-                    new Date(t).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    })
+                    intraday
+                      ? new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", second: "2-digit"})
+                      : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })
                   }
                   tick={{ fill: "var(--dim)", fontSize: 10, fontFamily: "var(--font-mono)" }}
                   stroke="var(--border-strong)"
                   minTickGap={40}
                 />
                 <YAxis
-                  tickFormatter={(v) => compactUsd(v)}
+                  tickFormatter={(v) => ASSET_LABEL === "test VUSD"
+                    ? v.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 })
+                    : compactUsd(v)}
                   tick={{ fill: "var(--dim)", fontSize: 10, fontFamily: "var(--font-mono)" }}
                   stroke="var(--border-strong)"
                   width={52}
@@ -251,7 +326,7 @@ export default function PortfolioPage() {
                     fontFamily: "var(--font-mono)",
                     fontSize: 11,
                   }}
-                  formatter={(value) => [usd(Number(value)), "Cumulative"]}
+                  formatter={(value) => [valueLabel(Number(value)), "Cumulative"]}
                   labelFormatter={(t) => new Date(t as number).toLocaleString()}
                 />
                 <ReferenceLine y={0} stroke="var(--border-strong)" />
@@ -273,7 +348,7 @@ export default function PortfolioPage() {
         {/* Positions */}
         <div>
           <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
-            Positions ({holdings.length})
+            Outcome positions ({holdings.length})
           </div>
           {loading ? (
             <div className="flex flex-col gap-3">
@@ -282,10 +357,12 @@ export default function PortfolioPage() {
               ))}
             </div>
           ) : holdings.length === 0 ? (
-            <EmptyBox text="No open positions. Buy YES or NO on a market to get started." />
+            <EmptyBox text={liquidity.length > 0
+              ? "No outcome shares remain. Your LP shares are listed under Liquidity positions."
+              : "No outcome shares or LP positions in this wallet."} />
           ) : (
             <div className="flex flex-col gap-3">
-              {holdings.map((h) => (
+              {positions.map((h) => (
                 <PositionRow key={h.market.id} h={h} />
               ))}
             </div>
@@ -308,7 +385,7 @@ export default function PortfolioPage() {
               text={
                 activityConfigured
                   ? "No activity yet."
-                  : "Activity history unavailable — indexer not configured."
+                  : "Indexed activity is unavailable for this deployment."
               }
             />
           ) : (
@@ -354,25 +431,30 @@ function SummaryStat({
   );
 }
 
-function PositionRow({ h }: { h: Holding }) {
-  const up = h.pnl >= 0;
+function PositionRow({ h }: { h: Holding & {cost: number | null} }) {
+  const pnlPct = h.cost ? (h.markValue - h.cost) / h.cost : null;
+  const entry = h.cost == null ? null : h.cost * 1e7 / Number(h.yes + h.no);
+  const both = h.yes > 0n && h.no > 0n;
   return (
     <Link
       href={`/market/${h.market.id}`}
       className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary/40"
     >
       <div className="flex items-center gap-2">
-        <OutcomePill outcome={h.side} />
+        {both ? <><OutcomePill outcome="yes"/><OutcomePill outcome="no"/></> : <OutcomePill outcome={h.side} />}
         <span className="line-clamp-1 text-[13px] font-semibold">{h.market.question}</span>
       </div>
-      <div className="flex items-center justify-between font-mono text-[11px] text-muted-fg">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted-fg">
         <span>
-          {h.shares.toFixed(0)} sh @ {cents(h.entry)} → {cents(h.current)}
+          {both ? formatUnits(h.yes) + " YES · " + formatUnits(h.no) + " NO" :
+            formatUnits(h[h.side]) + " sh" + (entry == null ? " · " : " @ " + cents(entry) + " → ") + cents(h.current)}
         </span>
         {h.claimable > 0 ? (
-          <span className="text-yes">Claim {usd(h.claimable)} →</span>
+          <span className="text-yes">Claim {h.claimable.toFixed(7)} {ASSET_LABEL} →</span>
+        ) : pnlPct == null ? (
+          <span>{valueLabel(h.markValue)}</span>
         ) : (
-          <span className={up ? "text-yes" : "text-no"}>{signedPct(h.pnlPct)}</span>
+          <span className={pnlPct >= 0 ? "text-yes" : "text-no"}>{signedPct(pnlPct)}</span>
         )}
       </div>
     </Link>
@@ -408,8 +490,11 @@ function ActivityRow({
         <div className="line-clamp-1 font-mono text-[10px] text-dim">{q}</div>
       </div>
       <div className="shrink-0 text-right">
+        {a.name === "liq_rem" && a.shares != null && (
+          <div className="font-mono text-xs text-secondary-fg">{a.shares.toLocaleString("en-US", { maximumFractionDigits: 7 })} LP burned</div>
+        )}
         {a.amount != null && (
-          <div className="font-mono text-[12px] text-secondary-fg">{usd(a.amount)}</div>
+          <div className="font-mono text-[12px] text-secondary-fg">{valueLabel(a.amount)}</div>
         )}
         <div className="flex items-center justify-end gap-1 font-mono text-[10px] text-dim">
           {a.ts && <span>{relativeTime(a.ts)}</span>}
@@ -435,18 +520,4 @@ function EmptyBox({ text }: { text: string }) {
       {text}
     </div>
   );
-}
-
-function buildFlowSeries(activity: ActivityItem[]): { t: number; cum: number }[] {
-  const sorted = [...activity]
-    .filter((a) => a.ts != null && a.amount != null)
-    .sort((x, y) => x.ts! - y.ts!);
-  let cum = 0;
-  const out: { t: number; cum: number }[] = [];
-  for (const a of sorted) {
-    const sign = a.name === "buy" || a.name === "liq_add" ? -1 : 1;
-    cum += sign * (a.amount ?? 0);
-    out.push({ t: a.ts!, cum });
-  }
-  return out;
 }

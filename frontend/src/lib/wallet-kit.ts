@@ -11,6 +11,9 @@ import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { LobstrModule } from "@creit.tech/stellar-wallets-kit/modules/lobstr";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
 import { config } from "./stellar";
+import { labelVarial } from "./wallet-session";
+
+export { KitEventType } from "@creit.tech/stellar-wallets-kit";
 
 const NETWORK =
   config.networkPassphrase === Networks.PUBLIC
@@ -36,7 +39,7 @@ export function ensureKit(): typeof StellarWalletsKit {
       selectedWalletId:
         localStorage.getItem(SELECTED_WALLET_KEY) ?? undefined,
       modules: [
-        new FreighterModule(),
+        labelVarial(new FreighterModule()),
         new xBullModule(),
         new AlbedoModule(),
         new RabetModule(),

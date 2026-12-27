@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { useWallet } from "@/components/WalletProvider";
 import { Button } from "@/components/ui/button";
-import { config, CONTRACT_ID, NETWORK, USDC_SAC } from "@/lib/stellar";
+import { ASSET_LABEL, config, CONTRACT_ID, NETWORK, USDC_SAC } from "@/lib/stellar";
 import { STELLAR_EXPERT_ACCOUNT } from "@/lib/format";
 
 export default function OnboardingPage() {
@@ -155,7 +155,7 @@ export default function OnboardingPage() {
           label="Market contract"
           configured={Boolean(CONTRACT_ID)}
         />
-        <ConfigCard label="Test USDC contract" configured={Boolean(USDC_SAC)} />
+        <ConfigCard label={`${ASSET_LABEL} contract`} configured={Boolean(USDC_SAC)} />
       </div>
 
       <div className="mt-8 flex flex-wrap gap-3">

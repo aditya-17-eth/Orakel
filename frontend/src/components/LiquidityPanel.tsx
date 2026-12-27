@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
@@ -11,58 +11,45 @@ import {
   getUserLpShares,
   submitSignedTx,
 } from "@/lib/contract";
-import { config, USDC_TO_stroop, USDC_DECIMALS } from "@/lib/stellar";
+import { config, ASSET_LABEL } from "@/lib/stellar";
 import { ParsedMarket, MarketState } from "@/lib/types";
-import { usd } from "@/lib/format";
+import { parseUnits, formatUnits, poolShare } from "@/lib/trade-quote";
 import { cn } from "@/lib/utils";
 
-const SCALE = 10 ** USDC_DECIMALS;
 
 export function LiquidityPanel({
   market,
+  locked,
   onChanged,
 }: {
   market: ParsedMarket;
+  locked: boolean;
   onChanged?: () => void;
 }) {
   const { connected, connecting, connect, signTransaction, getWalletNetwork, address } =
     useWallet();
   const [tab, setTab] = useState<"add" | "remove">("add");
   const [amount, setAmount] = useState("");
-  const [lpShares, setLpShares] = useState(0); // base units
-  const [phase, setPhase] = useState<"idle" | "signing" | "submitting">("idle");
+  const [shares, setLpShares] = useState<bigint | null>();
+  const [revision, setRevision] = useState(0);
+  const lpShares = shares ?? 0n;
+  const [phase, setPhase] = useState<"idle" | "checking" | "signing" | "submitting">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  const loadLp = useCallback(async () => {
-    if (connected && address) {
-      setLpShares(await getUserLpShares(market.id, address).catch(() => 0));
-    } else {
-      setLpShares(0);
-    }
-  }, [connected, address, market.id]);
-
   useEffect(() => {
-    void loadLp();
-  }, [loadLp]);
-
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(t);
-  }, []);
+    let active = true;
+    if (address) getUserLpShares(market.id, address)
+      .then(n => { if (active) setLpShares(n); });
+    return () => { active = false; };
+  }, [address, market.id, revision, market.state]);
 
   const resolved = market.state === MarketState.Resolved;
-  const canAdd =
-    market.state === MarketState.Open && (now === 0 || now < market.lockTime.getTime());
-  const lpDisplay = lpShares / SCALE;
+  const canAdd = market.state === MarketState.Open && !locked;
   const busy = phase !== "idle";
-  const amountNum = Number(amount) || 0;
-
-  const lpClaimPayout =
-    market.totalLpShares > 0
-      ? (market.poolPayoutTotal * lpShares) / market.totalLpShares
-      : 0;
+  const input = parseUnits(amount);
+  const exceeds = tab === "remove" && input != null && input > lpShares;
+  const payout = poolShare(market.poolRaw, lpShares, market.lpRaw);
+  const lpClaimPayout = payout == null ? "Unavailable" : formatUnits(payout) + " " + ASSET_LABEL;
 
   async function ensureNetwork(): Promise<boolean> {
     const net = await getWalletNetwork();
@@ -74,7 +61,8 @@ export function LiquidityPanel({
   }
 
   async function run(build: () => Promise<string>, success: string, resetAmount = true) {
-    if (!address) return;
+    if (!address || busy) return;
+    setPhase("checking");
     setError(null);
     try {
       if (!(await ensureNetwork())) return;
@@ -96,7 +84,7 @@ export function LiquidityPanel({
       const { hash } = await submitSignedTx(signedXdr);
       toast.success(`${success} · ${hash.slice(0, 8)}…`);
       if (resetAmount) setAmount("");
-      await loadLp();
+      setRevision(n => n + 1);
       onChanged?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -106,18 +94,10 @@ export function LiquidityPanel({
     }
   }
 
-  const handleAdd = () =>
-    amountNum > 0 &&
-    run(() => buildAddLiquidityTx(address!, market.id, USDC_TO_stroop(amountNum)), "Liquidity added");
-
-  const handleRemove = () => {
-    if (amountNum <= 0) return;
-    const requested = BigInt(Math.round(amountNum * SCALE));
-    const balance = BigInt(Math.round(lpShares));
-    const lpBase = requested > balance ? balance : requested;
-    if (lpBase <= 0n) return;
-    return run(() => buildRemoveLiquidityTx(address!, market.id, lpBase), "Liquidity removed");
-  };
+  const handleAdd = () => input && canAdd &&
+    run(() => buildAddLiquidityTx(address!, market.id, input), "Liquidity added");
+  const handleRemove = () => input && !exceeds &&
+    run(() => buildRemoveLiquidityTx(address!, market.id, input), "Liquidity removed");
 
   const handleClaimLp = () =>
     run(() => buildClaimLpTx(address!, market.id), "LP payout claimed", false);
@@ -129,18 +109,21 @@ export function LiquidityPanel({
           Liquidity
         </div>
         <div className="font-mono text-[11px] text-muted-fg">
-          Yours: <span className="text-secondary-fg">{lpDisplay.toFixed(2)}</span> LP
+          {connected && <span className="text-secondary-fg">{shares == null ? "—" : formatUnits(shares)} LP</span>}
         </div>
       </div>
 
-      {resolved ? (
+      {connected && shares === null && <p className="mb-3 text-sm text-warning">LP balance unavailable. <button type="button" className="underline" onClick={() => setRevision(n => n + 1)}>Retry</button></p>}
+      {connected && shares === undefined && <p className="text-sm text-muted-fg">Checking LP balance…</p>}
+      {error && <p role="alert" className="mb-3 flex gap-2 break-words text-sm text-no"><AlertTriangle className="size-4 shrink-0"/>{error}</p>}
+      {resolved ? shares == null ? null : (
         // After resolution LP shares redeem via claim_lp (pro-rata pool payout).
         lpShares > 0 ? (
           <>
             <p className="mb-4 text-sm leading-relaxed text-secondary-fg">
-              This market resolved. Claim your LP share of the pool —{" "}
+              Your estimated share of the pool is{" "}
               <span className="font-mono font-semibold text-foreground">
-                {usd(lpClaimPayout)}
+                {lpClaimPayout}
               </span>
               .
             </p>
@@ -151,12 +134,13 @@ export function LiquidityPanel({
               busy={busy}
               phase={phase}
               onClick={handleClaimLp}
-              idleLabel={`Claim LP · ${usd(lpClaimPayout)}`}
+              disabled={payout == null}
+              idleLabel={`Claim LP · ${lpClaimPayout}`}
             />
           </>
         ) : (
           <p className="text-sm text-muted-fg">
-            Market resolved — no liquidity position to settle.
+            No remaining LP shares for this wallet.
           </p>
         )
       ) : (
@@ -184,12 +168,12 @@ export function LiquidityPanel({
           </div>
 
           <div className="mb-3 flex items-center justify-between">
-            <label className="font-mono text-[11px] uppercase tracking-wide text-dim">
-              {tab === "add" ? "Amount (USDC)" : "LP shares"}
+            <label htmlFor="lp-quantity" className="font-mono text-[11px] uppercase tracking-wide text-dim">
+              {tab === "add" ? `Amount (${ASSET_LABEL})` : "LP shares"}
             </label>
-            {tab === "remove" && lpDisplay > 0 && (
+            {tab === "remove" && lpShares > 0n && (
               <button
-                onClick={() => setAmount(String(lpDisplay))}
+                onClick={() => setAmount(formatUnits(lpShares))}
                 className="font-mono text-[11px] text-primary hover:text-primary-hover"
               >
                 Max
@@ -197,32 +181,29 @@ export function LiquidityPanel({
             )}
           </div>
           <div className="mb-4 flex items-center rounded-lg border border-border-strong bg-background px-3">
-            {tab === "add" && <span className="font-mono text-sm text-dim">$</span>}
+            {tab === "add" && <span className="font-mono text-sm text-dim">{ASSET_LABEL === "test VUSD" ? "VUSD" : "$"}</span>}
             <input
+              id="lp-quantity"
               inputMode="decimal"
               placeholder="0.00"
               value={amount}
               onChange={(e) => {
-                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+                setAmount(e.target.value);
                 setError(null);
               }}
               disabled={tab === "add" ? !canAdd : lpShares <= 0}
-              className="w-full bg-transparent px-2 py-2.5 font-mono text-sm text-foreground placeholder:text-dim focus:outline-none disabled:opacity-50"
+              className="min-w-0 w-full bg-transparent px-2 py-2.5 font-mono text-sm text-foreground placeholder:text-dim focus:outline-none disabled:opacity-50"
             />
           </div>
 
           <p className="mb-4 text-[12px] leading-relaxed text-muted-fg">
             {tab === "add"
-              ? "Deposit USDC to receive LP shares and earn a share of the 1% LP fee. Any surplus outcome shares are credited to your position."
-              : "Burn LP shares to receive YES + NO shares back (not USDC) plus your accrued fees. After resolution, claim the pool instead."}
+              ? "Deposit collateral to receive LP shares and earn a share of trading fees. Any excess outcome shares are credited to your position."
+              : "Burn LP shares to receive YES + NO shares back as positions plus your accrued fees. After resolution, claim the pool instead."}
           </p>
 
-          {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-no/40 bg-no/8 p-3 text-[12px] text-secondary-fg">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-no" />
-              {error}
-            </div>
-          )}
+          {amount && !input && <p className="mb-3 text-sm text-warning">Enter a positive amount with up to seven decimals.</p>}
+          {exceeds && <p className="mb-3 text-sm text-warning">This exceeds your LP balance.</p>}
 
           {tab === "add" && !canAdd ? (
             <div className="rounded-lg border border-border-strong bg-surface-raised/40 py-3 text-center font-mono text-[12px] text-muted-fg">
@@ -236,7 +217,7 @@ export function LiquidityPanel({
               busy={busy}
               phase={phase}
               onClick={tab === "add" ? handleAdd : handleRemove}
-              disabled={amountNum <= 0 || (tab === "remove" && lpShares <= 0)}
+              disabled={!input || exceeds}
               idleLabel={tab === "add" ? "Add liquidity" : "Remove liquidity"}
             />
           )}
@@ -260,7 +241,7 @@ function ActionButton({
   connecting: boolean;
   connect: () => Promise<void>;
   busy: boolean;
-  phase: "idle" | "signing" | "submitting";
+  phase: "idle" | "checking" | "signing" | "submitting";
   onClick: () => void;
   idleLabel: string;
   disabled?: boolean;
@@ -268,7 +249,7 @@ function ActionButton({
   if (!connected) {
     return (
       <button
-        onClick={() => void connect().catch(() => {})}
+        onClick={() => void connect().catch(() => toast.error("Wallet connection cancelled or unavailable."))}
         disabled={connecting}
         className="w-full rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
       >
@@ -283,7 +264,7 @@ function ActionButton({
       className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
     >
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-      {phase === "signing"
+      {phase === "checking" ? "Checking…" : phase === "signing"
         ? "Awaiting signature…"
         : phase === "submitting"
           ? "Submitting…"

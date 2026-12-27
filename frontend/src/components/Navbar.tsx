@@ -19,7 +19,7 @@ import { WalletConnect } from "./WalletConnect";
 import { useWallet } from "./WalletProvider";
 import { ProfileBadge } from "./ProfileBadge";
 import { Logo } from "./Logo";
-import { ADMIN_ADDRESS } from "@/lib/stellar";
+import { ADMIN_ADDRESS, NETWORK_LABEL } from "@/lib/stellar";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
@@ -35,14 +35,15 @@ const navLinks = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/leaderboard", label: "Leaderboard" },
-  { href: "/leverage", label: "Leverage" },
+  { href: "/guide", label: "Guide" },
+  { href: "/leverage", label: "Simulator" },
   { href: "/whitepaper", label: "Whitepaper" },
 ];
 
 const mobilePrimary = [
   { href: "/markets", label: "Markets", icon: ChartNoAxesCombined },
   { href: "/portfolio", label: "Portfolio", icon: WalletCards },
-  { href: "/leverage", label: "Leverage", icon: Gauge },
+  { href: "/guide", label: "Guide", icon: BookOpenText },
 ] as const;
 
 export function Navbar() {
@@ -56,39 +57,33 @@ export function Navbar() {
       : navLinks;
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
-  const moreActive = [
-    "/leaderboard",
-    "/watchlist",
-    "/onboarding",
-    "/status",
-    "/whitepaper",
-    "/profile",
-    "/admin",
-  ].some((href) => pathname.startsWith(href));
+    href === "/" ? pathname === "/" : pathname === href || (href === "/markets" && pathname.startsWith("/market/"));
+  const moreActive = ["/leverage", "/watchlist", "/onboarding", "/status", "/leaderboard", "/whitepaper", "/profile", "/admin"].some(
+    (href) => pathname.startsWith(href)
+  );
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border bg-background/82 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1320px] items-center justify-between px-4 sm:px-10 md:h-16">
-          <div className="flex min-w-0 items-center gap-8">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between px-4 sm:px-10 lg:h-[76px]">
+          <div className="flex min-w-0 items-center gap-3 xl:gap-7">
             <Link
               href="/"
-              aria-label="Orakel home"
+              aria-label="Valantyr home"
               className="rounded-md focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Logo className="[&_span:last-child]:text-[17px] md:[&_span:last-child]:text-[19px]" />
+              <Logo className="max-[380px]:[&_span:last-child]:hidden [&_span:last-child]:text-[21px] lg:[&_span:last-child]:text-[24px]" />
             </Link>
-            <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+            <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
               {links.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
                   aria-current={isActive(link.href) ? "page" : undefined}
                   className={cn(
-                    "rounded-lg px-3 py-2 text-sm font-medium transition-[background-color,color]",
+                    "rounded-md px-2 xl:px-3 py-2 text-sm xl:text-[15px] font-medium transition-[background-color,color]",
                     isActive(link.href)
-                      ? "bg-surface-raised text-foreground"
+                      ? "bg-surface-raised text-yes-strong"
                       : "text-muted-fg hover:bg-surface hover:text-secondary-fg"
                   )}
                 >
@@ -98,9 +93,12 @@ export function Navbar() {
             </nav>
           </div>
           <div className="flex items-center gap-2">
-            <div className="hidden md:block">
+            <div className="hidden xl:block">
               <ProfileBadge />
             </div>
+            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-fg sm:mr-3 sm:text-sm">
+              <span className="size-2 rounded-full bg-yes" aria-hidden="true" />{NETWORK_LABEL}
+            </span>
             <WalletConnect />
           </div>
         </div>
@@ -108,7 +106,7 @@ export function Navbar() {
 
       <nav
         aria-label="Mobile navigation"
-        className="mobile-safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/92 px-2 pt-2 backdrop-blur-xl md:hidden"
+        className="mobile-safe-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface/95 px-2 pt-2 backdrop-blur-xl lg:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-4">
           {mobilePrimary.map((item) => (
@@ -117,7 +115,7 @@ export function Navbar() {
               href={item.href}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl font-mono text-[9px] uppercase tracking-[0.08em] transition-colors",
+                "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors",
                 isActive(item.href)
                   ? "bg-primary/10 text-primary"
                   : "text-dim hover:bg-surface hover:text-secondary-fg"
@@ -131,7 +129,7 @@ export function Navbar() {
           <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
             <DialogTrigger
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl font-mono text-[9px] uppercase tracking-[0.08em] transition-colors",
+                "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-medium transition-colors",
                 moreActive
                   ? "bg-primary/10 text-primary"
                   : "text-dim hover:bg-surface hover:text-secondary-fg"
@@ -143,7 +141,7 @@ export function Navbar() {
             </DialogTrigger>
             <DialogContent className="!bottom-0 !left-0 !top-auto !w-full !max-w-none !translate-x-0 !translate-y-0 gap-0 rounded-b-none rounded-t-3xl border border-border bg-background p-0 pb-[env(safe-area-inset-bottom)]">
               <DialogHeader className="border-b border-border px-5 py-5">
-                <DialogTitle className="text-lg">More From Orakel</DialogTitle>
+                <DialogTitle className="text-lg">More from Valantyr</DialogTitle>
                 <DialogDescription>
                   Research, rankings, and your account.
                 </DialogDescription>
@@ -182,6 +180,13 @@ export function Navbar() {
                   label="Status"
                   icon={Activity}
                   active={isActive("/status")}
+                  onNavigate={() => setMoreOpen(false)}
+                />
+                <MobileMenuLink
+                  href="/leverage"
+                  label="Simulator"
+                  icon={Gauge}
+                  active={isActive("/leverage")}
                   onNavigate={() => setMoreOpen(false)}
                 />
                 {connected && (

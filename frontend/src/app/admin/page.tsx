@@ -5,7 +5,11 @@ import { toast } from "sonner";
 import { TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import { buildCreateMarketTx, submitSignedTx } from "@/lib/contract";
-import { USDC_TO_stroop, ADMIN_ADDRESS } from "@/lib/stellar";
+import { listingProblem } from "@/lib/listing";
+import { parseUnits } from "@/lib/trade-quote";
+import { IS_P1 } from "@/lib/networks";
+import { dateTime } from "@/lib/format";
+import { ADMIN_ADDRESS, ASSET_LABEL, NETWORK_LABEL } from "@/lib/stellar";
 import { STELLAR_EXPERT_TX, truncateAddr } from "@/lib/format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +20,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
 
   const [question, setQuestion] = useState("");
-  const [category, setCategory] = useState("football");
+  const [category, setCategory] = useState(IS_P1 ? "crypto_price" : "football");
   const [criteriaRef, setCriteriaRef] = useState("");
   const [lockTime, setLockTime] = useState("");
   const [resolveTime, setResolveTime] = useState("");
@@ -25,16 +29,21 @@ export default function AdminPage() {
   const [bond, setBond] = useState("1000");
   const [initialLiquidity, setInitialLiquidity] = useState("1000");
 
-  const bondBelowLiquidity =
-    Number(bond) > 0 &&
-    Number(initialLiquidity) > 0 &&
-    Number(bond) < Number(initialLiquidity);
+  const deposit = parseUnits(initialLiquidity);
+  const stake = parseUnits(bond);
+  const cap = /^0(?:\.0{0,7})?$/.test(positionCap) ? 0n : parseUnits(positionCap);
+  const bondBelowLiquidity = stake != null && deposit != null && stake < deposit;
+  const lock = Math.floor(Date.parse(lockTime) / 1000);
+  const observation = Math.floor(Date.parse(resolveTime) / 1000);
+  const seconds = /^\d+$/.test(disputeWindow) ? Number(disputeWindow) : NaN;
+  const utc = Number.isFinite(observation) ? new Date(observation * 1000).toISOString().slice(0, 19).replace("T", " ") : "";
+  const problem = listingProblem({ question, category, criteriaRef, lock, observation, seconds, stake, deposit, cap }, IS_P1);
 
   const notAdmin = !!ADMIN_ADDRESS && !!address && address !== ADMIN_ADDRESS;
 
   const resetForm = () => {
     setQuestion("");
-    setCategory("football");
+    setCategory(IS_P1 ? "crypto_price" : "football");
     setCriteriaRef("");
     setLockTime("");
     setResolveTime("");
@@ -45,7 +54,11 @@ export default function AdminPage() {
   };
 
   const handleCreateMarket = async () => {
-    if (!address || !question || !lockTime || !resolveTime) return;
+    if (!address || notAdmin || loading || problem || cap == null || !stake || !deposit) return;
+    if (lock * 1000 <= Date.now()) {
+      toast.error("Choose a future lock time.");
+      return;
+    }
 
     setLoading(true);
     try {
@@ -53,12 +66,12 @@ export default function AdminPage() {
         question,
         category,
         criteriaRef,
-        lockTime: Math.floor(new Date(lockTime).getTime() / 1000),
-        resolveTime: Math.floor(new Date(resolveTime).getTime() / 1000),
-        disputeWindow: parseInt(disputeWindow, 10),
-        positionCap: USDC_TO_stroop(parseFloat(positionCap)),
-        bond: USDC_TO_stroop(parseFloat(bond)),
-        initialLiquidity: USDC_TO_stroop(parseFloat(initialLiquidity)),
+        lockTime: lock,
+        resolveTime: observation,
+        disputeWindow: seconds,
+        positionCap: cap,
+        bond: stake,
+        initialLiquidity: deposit,
       });
 
       toast.loading("Waiting for signature…", { id: "create-market" });
@@ -87,14 +100,14 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-2xl px-5 py-10 sm:px-10 sm:py-14">
       <div className="font-mono text-xs uppercase tracking-[0.22em] text-primary">
-        Admin
+        Admin · {NETWORK_LABEL} · {ASSET_LABEL}
       </div>
       <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
         Create market
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-muted-fg">
-        Admin-only. The connected wallet must be the contract admin — the network
-        enforces it. House rule: bond ≥ initial liquidity (M-1).
+        The contract requires admin and creator authorization. This form uses the same wallet for both.
+        The suggested bond covers the initial liquidity.
       </p>
 
       {!connected ? (
@@ -102,7 +115,7 @@ export default function AdminPage() {
           <p className="text-sm text-muted-fg">
             Connect your wallet to access admin functions.
           </p>
-          <Button className="mt-4" onClick={connect} disabled={connecting}>
+          <Button className="mt-4" onClick={() => void connect().catch(() => toast.error("Wallet connection cancelled or unavailable."))} disabled={connecting}>
             {connecting ? "Connecting…" : "Connect wallet"}
           </Button>
         </div>
@@ -113,17 +126,16 @@ export default function AdminPage() {
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <p className="text-sm text-secondary-fg">
                 This wallet ({truncateAddr(address ?? "")}) isn&apos;t the admin
-                account. You can fill the form, but the transaction will fail on
-                simulation.
+                account. Switch wallets to submit this form.
               </p>
             </div>
           )}
 
           <div className="mt-8 space-y-5 rounded-xl border border-border bg-surface p-5 sm:p-6">
             <div className="space-y-2">
-              <Label>Question</Label>
-              <Input
-                placeholder="Will Team A beat Team B?"
+              <Label htmlFor="question">Question</Label>
+              <Input id="question"
+                placeholder={IS_P1 ? "Will BTC/USD be at or above $45000 at … UTC?" : "Will Team A beat Team B?"}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
               />
@@ -131,17 +143,17 @@ export default function AdminPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Category (symbol)</Label>
-                <Input
-                  placeholder="football"
+                <Label htmlFor="category">Category (symbol)</Label>
+                <Input id="category"
+                  placeholder={IS_P1 ? "crypto_price" : "football"}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Criteria reference (IPFS CID)</Label>
-                <Input
-                  placeholder="ipfs://…"
+                <Label htmlFor="criteriaRef">Criteria reference</Label>
+                <Input id="criteriaRef"
+                  placeholder={IS_P1 ? "sha256:…" : "ipfs://…"}
                   value={criteriaRef}
                   onChange={(e) => setCriteriaRef(e.target.value)}
                 />
@@ -150,16 +162,16 @@ export default function AdminPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Lock time</Label>
-                <Input
+                <Label htmlFor="lockTime">Lock time (local)</Label>
+                <Input id="lockTime"
                   type="datetime-local"
                   value={lockTime}
                   onChange={(e) => setLockTime(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Resolve time</Label>
-                <Input
+                <Label htmlFor="resolveTime">Observation time (local)</Label>
+                <Input id="resolveTime"
                   type="datetime-local"
                   value={resolveTime}
                   onChange={(e) => setResolveTime(e.target.value)}
@@ -167,28 +179,37 @@ export default function AdminPage() {
               </div>
             </div>
 
+            {IS_P1 && (
+              <div className="rounded-lg bg-background p-4 text-sm leading-relaxed text-secondary-fg">
+                <h2 className="mb-2 font-semibold">Reflector criteria</h2>
+                <p>Use crypto_price or forex. The timestamp in the question must be UTC. Choose a five-minute observation boundary.</p>
+                <p className="my-2 font-mono text-xs">Will BTC/USD be at or above $45000 at {utc || "YYYY-MM-DD HH:MM:SS"} UTC?</p>
+                {Number.isFinite(lock) && <p>Trading closes {dateTime(new Date(lock * 1000))}.</p>}
+                <p className="mt-2">Check the exact JSON with the keeper before signing. This form checks the reference format only. It cannot publish or verify a new file.</p>
+              </div>
+            )}
             <div className="h-px bg-border" />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="space-y-2">
-                <Label>Dispute window (s)</Label>
-                <Input
+                <Label htmlFor="disputeWindow">Dispute window (s)</Label>
+                <Input id="disputeWindow"
                   type="number"
                   value={disputeWindow}
                   onChange={(e) => setDisputeWindow(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Position cap (USDC)</Label>
-                <Input
+                <Label htmlFor="positionCap">Position cap ({ASSET_LABEL})</Label>
+                <Input id="positionCap"
                   type="number"
                   value={positionCap}
                   onChange={(e) => setPositionCap(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label>Bond (USDC)</Label>
-                <Input
+                <Label htmlFor="bond">Bond ({ASSET_LABEL})</Label>
+                <Input id="bond"
                   type="number"
                   value={bond}
                   onChange={(e) => setBond(e.target.value)}
@@ -197,8 +218,8 @@ export default function AdminPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>Initial liquidity (USDC)</Label>
-              <Input
+              <Label htmlFor="initialLiquidity">Initial liquidity ({ASSET_LABEL})</Label>
+              <Input id="initialLiquidity"
                 type="number"
                 value={initialLiquidity}
                 onChange={(e) => setInitialLiquidity(e.target.value)}
@@ -215,15 +236,16 @@ export default function AdminPage() {
               </span>
               {bondBelowLiquidity && (
                 <span className="text-xs text-warning">
-                  Bond is below liquidity — violates M-1.
+                  Bond is below the suggested amount.
                 </span>
               )}
             </div>
 
+            {problem && <p role="status" className="text-sm text-warning">{problem}</p>}
             <Button
               className="w-full"
               onClick={handleCreateMarket}
-              disabled={loading || !question || !lockTime || !resolveTime}
+              disabled={loading || notAdmin || !!problem}
             >
               {loading ? "Creating…" : "Create market"}
             </Button>

@@ -184,7 +184,7 @@ function AlertSettings({
         ))}
       </div>
       <p className="mt-3 text-[11px] leading-relaxed text-dim">
-        In-app only. Orakel never requests browser notification permission
+        In-app only. Valantyr never requests browser notification permission
         without a separate explicit opt-in.
       </p>
     </div>

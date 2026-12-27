@@ -14,6 +14,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function ProfilePage() {
+  const { address } = useWallet();
+  return <ProfileForm key={address ?? "guest"} />;
+}
+
+function ProfileForm() {
   const { connected, connecting, connect, address, signTransaction, getWalletNetwork } =
     useWallet();
 
@@ -26,10 +31,7 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!connected || !address) {
-      setLoaded(false);
-      return;
-    }
+    if (!connected || !address) return;
     let cancelled = false;
     (async () => {
       const res = await fetchProfile(address);
@@ -40,13 +42,15 @@ export default function ProfilePage() {
         setBio(res.profile.bio);
       } else if (res.status === "unconfigured") {
         setNotice(
-          "Profiles storage isn’t configured yet (Supabase). You can fill this in, but saving won’t persist until it’s set up."
+          "This deployment has no profile storage. You can preview your details locally. Saving is disabled."
         );
       } else if (res.status === "error") {
-        setNotice(`Couldn’t load your saved profile: ${res.error}`);
+        setNotice("Couldn’t load your profile. Refresh before making changes.");
       }
       setLoaded(true);
-    })();
+    })().catch(() => {
+      if (!cancelled) setNotice("Profile unavailable. Refresh to try again.");
+    });
     return () => {
       cancelled = true;
     };
@@ -130,7 +134,7 @@ export default function ProfilePage() {
       <Eyebrow />
       <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em]">Your profile</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted-fg">
-        A display name and avatar for your wallet, shown across Orakel. Saving
+        A display name and avatar for your wallet, shown across Valantyr. Saving
         requires a signature from this wallet — proof you own it.
       </p>
 
@@ -224,7 +228,7 @@ export default function ProfilePage() {
 
         <button
           onClick={() => void handleSave()}
-          disabled={saving || !loaded}
+          disabled={saving || !loaded || !!notice}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
           {saving ? (

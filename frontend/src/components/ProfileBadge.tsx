@@ -9,15 +9,14 @@ import { fetchProfile } from "@/lib/api";
 /** Connected wallet's avatar + name, linking to the profile editor. */
 export function ProfileBadge() {
   const { address, connected } = useWallet();
+  return connected && address ? <AccountBadge key={address} address={address}/> : null;
+}
+
+function AccountBadge({address}: {address: string}) {
   const [name, setName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
 
   useEffect(() => {
-    if (!connected || !address) {
-      setName("");
-      setAvatarUrl("");
-      return;
-    }
     let cancelled = false;
     fetchProfile(address).then((r) => {
       if (cancelled) return;
@@ -25,13 +24,11 @@ export function ProfileBadge() {
         setName(r.profile.displayName);
         setAvatarUrl(r.profile.avatarUrl);
       }
-    });
+    }).catch(() => { /* Keep the account avatar if profiles are offline. */ });
     return () => {
       cancelled = true;
     };
-  }, [connected, address]);
-
-  if (!connected || !address) return null;
+  }, [address]);
 
   return (
     <Link

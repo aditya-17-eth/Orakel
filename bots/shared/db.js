@@ -11,7 +11,7 @@ export function getSupabaseAdmin() {
 export async function ensureSchema() {
   let response;
   try {
-    response = await getSupabaseAdmin().from('contract_events').select('id').limit(1);
+    response = await getSupabaseAdmin().from('contract_events').select('id,contract_id,event_id,ledger,name,tx_hash,topics,data,ledger_closed_at').limit(1).abortSignal(AbortSignal.timeout(15000));
   } catch (error) {
     throw new Error(`Cannot reach Supabase at ${config.SUPABASE_URL}: ${error.message}`);
   }
@@ -26,6 +26,6 @@ function jsonValue(value) { return JSON.parse(JSON.stringify(value, (_, item) =>
 export async function insertEvents(events, contractId) {
   if (!events.length) return;
   const rows = events.map((event) => ({ contract_id: contractId, event_id: event.pagingToken ?? event.id, ledger: event.ledger, tx_hash: event.txHash ?? null, name: event.name ?? 'unknown', topics: jsonValue(event.topics ?? []), data: event.data === undefined ? null : jsonValue(event.data), ledger_closed_at: event.ledgerClosedAt ?? null }));
-  const { error } = await getSupabaseAdmin().from('contract_events').upsert(rows, { onConflict: 'contract_id,event_id', ignoreDuplicates: true });
+  const { error } = await getSupabaseAdmin().from('contract_events').upsert(rows, { onConflict: 'contract_id,event_id', ignoreDuplicates: true }).abortSignal(AbortSignal.timeout(15000));
   if (error) throw new Error(`Supabase event insert failed: ${error.message}`);
 }

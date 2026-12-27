@@ -20,7 +20,7 @@ export function StatusBadge({
     },
     [MarketState.Disputed]: {
       label: "Disputed",
-      cls: "text-no bg-[color:var(--no)]/15 border-[color:var(--no)]/40 font-semibold",
+      cls: "text-warning bg-amber-50 border-amber-300 font-semibold",
     },
     [MarketState.Resolved]: {
       label: "Resolved",
@@ -31,7 +31,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em]",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
         cls,
         className
       )}
@@ -51,11 +51,11 @@ export function CategoryChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full bg-surface-raised px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-muted-fg",
+        "inline-flex items-center rounded-full bg-surface-raised px-2 py-0.5 text-xs font-medium text-muted-fg",
         className
       )}
     >
-      {category || "General"}
+      {category === "crypto_price" ? "Crypto price" : category || "General"}
     </span>
   );
 }
@@ -73,7 +73,7 @@ export function OutcomePill({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em]",
+        "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.06em]",
         isVoid
           ? "bg-surface-raised text-muted-fg"
           : isYes

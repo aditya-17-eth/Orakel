@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
+import { readEventHistory } from "@/lib/event-history";
 import {
-  ContractEventRow,
-  eventMarketId,
   asBig,
   asText,
   usdc,
@@ -19,13 +18,14 @@ export interface TimelineEvent {
   actor: string | null;
   outcome: number | null;
   amount: number | null;
+  evidenceHash?: string;
+  lpSharesBurned?: number;
 }
 
 const OUTCOME_EVENTS = new Set(["propose", "final", "arb_res"]);
 const AMOUNT_EVENTS = new Set([
   "mkt_new",
   "liq_add",
-  "liq_rem",
   "claim",
   "claim_lp",
 ]);
@@ -41,22 +41,14 @@ export async function GET(
     return NextResponse.json({ events: [], configured: false });
   }
 
-  const { data, error } = await supabase
-    .from("contract_events")
-    .select("name, topics, data, tx_hash, ledger, ledger_closed_at")
-    .eq("contract_id", CONTRACT_ID)
-    .in("name", [...LIFECYCLE_NAMES])
-    .order("ledger", { ascending: true })
-    .limit(5000);
-
-  if (error) {
+  const rows = await readEventHistory(supabase, CONTRACT_ID, LIFECYCLE_NAMES, { marketId: id });
+  if (!rows) {
     // Degrade gracefully so the timeline shows a clean empty state on error.
     return NextResponse.json({ events: [], configured: false });
   }
 
   const events: TimelineEvent[] = [];
-  for (const row of (data ?? []) as ContractEventRow[]) {
-    if (eventMarketId(row) !== id) continue;
+  for (const row of rows) {
 
     let actor: string | null = null;
     if (row.name === "dispute") {
@@ -71,7 +63,13 @@ export async function GET(
       ts: row.ledger_closed_at ? Date.parse(row.ledger_closed_at) : null,
       txHash: row.tx_hash,
       actor,
-      outcome: OUTCOME_EVENTS.has(row.name) ? Number(asBig(row.data)) : null,
+      // The proposal event remains a scalar. Never coerce a tuple or
+      // evidence bytes to zero, which would silently mean YES.
+      outcome: OUTCOME_EVENTS.has(row.name) && [0, 1, 2, "0", "1", "2"].includes(row.data as string | number)
+        ? Number(row.data) : null,
+      evidenceHash: row.name === "evidence" && typeof row.data === "string" && /^[a-f0-9]{64}$/.test(row.data)
+        ? row.data : undefined,
+      lpSharesBurned: row.name === "liq_rem" ? usdc(asBig(row.data)) : undefined,
       amount: AMOUNT_EVENTS.has(row.name) ? usdc(asBig(row.data)) : null,
     });
   }
