@@ -6,11 +6,17 @@
 
 Valantyr helps prediction market traders check a disputed payout on Stellar. Replay the original proposal, compare the evidence to the rule and trace the correction through redemption.
 
-## What we built
+## Pre-existing project and Full Orbit work
+
+I built and deployed Orakel before Full Orbit. The September 1, 2026 baseline already had the binary AMM, liquidity and claims, bonded disputes and multisig arbitration, Reflector integration, settlement bots, an event indexer and a trading app. Its July 25 mainnet deployment is part of Orakel's history. [Pre-hackathon revision](https://github.com/aditya-17-eth/Orakel/tree/61f7eead857dec4b4900d64365c3851bfa033ed0) · [Original mainnet deployment](../../../README.md#original-orakel--stellar-mainnet)
+
+For Full Orbit, I extended Orakel into Valantyr on a separate Stellar testnet deployment. The event work includes on-chain evidence commitments and persistent receipts, settlement replay, accounting and indexer fixes, the redesigned trading experience and live judge markets, plus the public x402 API and a separate Smart Account Kit and Protocol 27 pilot. [README disclosure and verification links](../../../README.md#full-orbit-scope-and-reuse-disclosure) · [Pinned source comparison](https://github.com/aditya-17-eth/Orakel/compare/61f7eead857dec4b4900d64365c3851bfa033ed0...80be6297745b4919dbc7367d170ed2bfac4189e0)
+
+## Settlement demo
 
 A market can settle incorrectly even when every signature is valid. A trader needs to know what the market promised, what the proposer saw, who objected and how much the contract paid.
 
-Valantyr brings those questions together. An administrator lists a binary market and a creator seeds its liquidity. Traders preview their order before committing to a minimum output. After trading locks, a keeper saves the exact price evidence, commits its SHA-256 digest on Stellar and posts a bond. A watcher can compare the original rule against a fresh historical reading and challenge a mismatch. If nobody challenges, anyone can finalize after the deadline. A disputed market requires arbitration.
+Valantyr brings those questions together. Binary markets open with seeded liquidity, and traders preview their order before committing to a minimum output. After trading locks, a keeper saves the exact price evidence, commits its SHA-256 digest on Stellar and posts a bond. A watcher can compare the original rule against a fresh historical reading and challenge a mismatch. If nobody challenges, anyone can finalize after the deadline. A disputed market requires arbitration.
 
 Our test deliberately proposed NO on a BTC/USD market whose rule implied YES. A separate watcher account challenged it. Two signatures authorized the correction. The original proposal remained visible through both claims. A second, correct proposal completed the ordinary settlement path.
 
@@ -41,16 +47,14 @@ The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-f
 
 A separate [Smart Account Kit and Protocol 27 pilot](../12-validation/smart-account.md) deployed a wallet with a software WebAuthn test authenticator, installed an expiring VUSD rule, and settled a [0.01 VUSD delegated transfer](https://stellar.expert/explorer/testnet/tx/350be6cb5761ffe108c5d6316a9c6f2c163c9914f7fb25a71488019e62706527). RPC simulations rejected both a single over-limit transfer and a second transfer after the allowance was consumed.
 
-## Development history and limitations
-
-Solo entry built on [Orakel at 61f7eea](https://github.com/aditya-17-eth/Orakel/commit/61f7eead857dec4b4900d64365c3851bfa033ed0). Existing components included the trading engine, bonded disputes, bots, multisig settlement and frontend. New work includes evidence binding, replay, persistent receipts, exact observation rules, AMM and LP accounting fixes, event history repairs, quote previews and the Valantyr interface.
+## Release limitations
 
 The saved transactions are from testnet rehearsals with valueless VUSD. The operator controls all three test arbitration signers. The deployed web app is a public testnet prototype. The file check detects changed bytes. It cannot prove a price was correct, keep a watcher online or guarantee an independent ruling. An independent audit, private trading, policy-based arbitration and cross-chain settlement remain outside this release.
 
 ## Owner review before sending
 
-- Confirm eligibility, registration and derivative-project disclosure against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
-- Use the published source revision linked above and compare it against the baseline. The predecessor link alone cannot reproduce Valantyr.
+- Confirm eligibility and registration against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
+- Use the release branch as the source link and include the reuse disclosure above in the portal entry.
 - The narrated demo and optional captions are public release assets. The video digest matches the local export.
 - The source release is public and the deployed app passed its historical and open-market checks. Portal submission remains pending.
 - Market 6 is open and its creation event is indexed. Keep the Windows indexer host awake and online and ensure a keeper captures the exact January 3 observation.

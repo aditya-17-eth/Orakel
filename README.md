@@ -18,6 +18,22 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 
 </div>
 
+## Full Orbit scope and reuse disclosure
+
+**Orakel predates Full Orbit. Valantyr is the solo hackathon entry built on that existing project.** The original Orakel contract was deployed on Stellar mainnet on July 25, 2026. The work described below runs on a separate Stellar testnet deployment. [Original deployment history](#original-orakel--stellar-mainnet) · [Full Orbit testnet contracts](#current-valantyr--stellar-testnet)
+
+**Reused from Orakel.** The September 1, 2026 baseline already included the binary YES/NO AMM, liquidity and payout claims, bonded proposals and disputes, 2-of-3 multisig arbitration, Reflector price reads, keeper/watcher/finalizer bots and the Supabase event indexer. It also had a trading UI with charts, portfolio, signed profiles and leaderboard, plus faucet infrastructure and an earlier dispute demo. [Pre-hackathon source at `61f7eea`](https://github.com/aditya-17-eth/Orakel/tree/61f7eead857dec4b4900d64365c3851bfa033ed0)
+
+**Built during Full Orbit.** The table maps each contribution to evidence a judge can check. [Source changes from Orakel to Valantyr at `80be629`](https://github.com/aditya-17-eth/Orakel/compare/61f7eead857dec4b4900d64365c3851bfa033ed0...80be6297745b4919dbc7367d170ed2bfac4189e0)
+
+| Contribution | What changed during the event | How to verify |
+| --- | --- | --- |
+| Reproducible settlement | Committed the SHA-256 digest of the proposal evidence on-chain, published market rules by digest, and added persistent receipts that preserve the original proposal through finalization, arbitration and claims. Built a replay tool and a public explorer for both settlement paths. | [Archived transactions and replay](docs/valantyr/12-validation/p1.md) · [Live explorer](https://orakel-one.vercel.app/#records) |
+| Trading and testnet experience | Corrected AMM sell rounding and liquidity accounting, added indexer recovery and stable history pagination, and redesigned the trading flow with explicit fees, minimum output and estimated payouts. Deployed the signed VUSD claim flow and verified trades, liquidity and payouts using Varial. | [AMM and rounding](docs/valantyr/06-protocol/mathematics.md) · [Native-wallet validation](docs/valantyr/12-validation/market-5.md) · [Live faucet](https://orakel-one.vercel.app/faucet) |
+| New testnet markets | Listed BTC/USD, gold and Nvidia xStock for judges to trade. Added a Kraken NVDAx/USD observation adapter and published the exact observation rules for gold and Nvidia xStock. These listings have creation receipts and future settlement observations. | [BTC/USD listing](docs/valantyr/12-validation/market-6.md) · [Gold and Nvidia xStock rules and creation receipts](docs/valantyr/12-validation/non-crypto-markets.md) |
+| x402 paid market data | Shipped a public market report endpoint using Stellar exact payments. A confirmed 0.01 test VUSD payment unlocked the structured Market #6 report. | [Developer API](https://orakel-one.vercel.app/developers) · [Payment and response verification](docs/valantyr/12-validation/x402.md) |
+| Smart Account Kit and Protocol 27 pilot | Built a separate testnet prototype with a software WebAuthn authenticator and an expiring delegated VUSD allowance. An on-chain transfer consumed the allowance and simulations rejected excess spending. The trading UI uses standard wallet signing. | [Pilot and on-chain receipts](docs/valantyr/12-validation/smart-account.md) |
+
 ![Valantyr homepage with featured markets and the evidence verification experience](docs/valantyr/screenshots/homepage.png)
 
 ## What is Valantyr?
@@ -139,13 +155,7 @@ Valantyr evolved from Orakel, the original Soroban prediction market built and d
 
 The original mainnet deployment uses a legacy contract version and real USDC. The Full Orbit Valantyr release uses the separate testnet deployment and disposable VUSD. The public Valantyr application currently offers testnet trading.
 
-## Built during Full Orbit
-
-The [Orakel baseline](https://github.com/aditya-17-eth/Orakel/commit/61f7eead857dec4b4900d64365c3851bfa033ed0) predates Full Orbit. It included the binary AMM, bonded settlement, challenge and claim mechanics, event indexing and a frontend.
-
-The hackathon development adds content-addressed evidence, immutable resolution receipts, deterministic exact-price replay, collateral and rounding corrections, improved quotes, recoverable event indexing, the Valantyr interface and native wallet validation.
-
-### Stellar 2026 ecosystem
+## Stellar 2026 ecosystem
 
 | Technology | Current evidence |
 | --- | --- |
