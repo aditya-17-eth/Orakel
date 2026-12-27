@@ -149,7 +149,8 @@ The hackathon development adds content-addressed evidence, immutable resolution 
 | --- | --- |
 | Reflector | Exact historical BTC/USD observation used in verified settlements |
 | Varial | Native wallet signatures verified for buys, sales, liquidity and claims |
-| x402 | A 0.01 test VUSD payment unlocked a structured Market #6 report via the official Stellar exact payment scheme. [Confirmed payment](https://stellar.expert/explorer/testnet/tx/282f0aff7c0fca78079deb865373cdcfdeb7808293ce5da47114a985a4b9a0af) |
+| x402 | A 0.01 test VUSD payment unlocked a structured Market #6 report from the public API via the official Stellar exact payment scheme. [Confirmed payment](https://stellar.expert/explorer/testnet/tx/c92da587ebf0f55d5e7ebdd6bf91466162e66c6aefd40fba4932f12e7f562ab6) |
+| Smart Account Kit and P27 delegation | A separate testnet pilot used software WebAuthn to install a VUSD spending rule. A delegated 0.01 VUSD transfer settled, and simulations rejected transfers above the allowance. [Pilot receipts](docs/valantyr/12-validation/smart-account.md) |
 | Protocol 30 | Market contracts and a separate hello-world contract exercised on the upgraded testnet |
 | Stellar CLI | Reproducible contract build and deployment workflow |
 

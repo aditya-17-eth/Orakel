@@ -4,8 +4,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or !$SubmitTestnet) { throw 'Use -SubmitTestnet for the isolated 0.01 test VUSD payment.' }
+$endpoint = [Uri]$Url
+$production = $endpoint.Scheme -eq 'https' -and $endpoint.Host -eq 'orakel-one.vercel.app'
+$local = $endpoint.Scheme -eq 'http' -and $endpoint.Host -in @('localhost','127.0.0.1')
+if (!$production -and !$local) { throw 'Use the Valantyr deployment or a local test server.' }
 $root = Split-Path -Parent $PSScriptRoot
-$directory = Join-Path $root 'target/valantyr-x402'
+$directory = Join-Path $root $(if ($production) { 'target/valantyr-x402-production' } else { 'target/valantyr-x402' })
 [void][IO.Directory]::CreateDirectory($directory)
 $keyFile = Join-Path $directory 'buyer.dpapi'
 $previous = $env:VALANTYR_X402_BUYER

@@ -7,7 +7,7 @@ try {
   if ($LASTEXITCODE) { throw 'P1 verification failed' }
   $freeze = Get-Content docs/valantyr/12-validation/freeze.json -Raw | ConvertFrom-Json
   $wasm = $freeze.crate + '/target/wasm32v1-none/release/orakel_prediction_market.optimized.wasm'
-  $source = git ls-files --cached --others --exclude-standard -- frontend bots docs/valantyr scripts supabase/migrations
+  $source = git ls-files --cached --others --exclude-standard -- frontend bots docs/valantyr integrations/smart-account scripts supabase/migrations
   if ($LASTEXITCODE) { throw 'Run in the source checkout' }
   $files = @('README.md',$wasm)
   $files += $freeze.sourceLF.PSObject.Properties.Name | ForEach-Object { $freeze.crate + '/' + $_ }
@@ -19,6 +19,7 @@ try {
     $_ -match '^frontend/(src/.*\.(ts|tsx|css|ico|svg)|test/.*\.mjs|content/whitepaper\.md|public/.*\.svg|public/market-art/[a-z0-9-]+\.webp|package(-lock)?\.json|postcss\.config\.mjs|eslint\.config\.mjs|next\.config\.ts|tsconfig\.json|components\.json)$' -or
     $_ -match '^bots/(shared|keeper|watcher|finalizer)/([a-z0-9_./-]+\.js|package(-lock)?\.json)$' -or
     $_ -match '^scripts/valantyr-(?:[a-z-]+|x402-test)\.(mjs|cjs|ps1)$' -or
+    $_ -match '^integrations/smart-account/(package(-lock)?\.json|pilot\.mjs)$' -or
     $_ -match '^supabase/migrations/[a-z0-9_]+\.sql$' -or
     $_ -match '^docs/valantyr/([^/]+/)?[A-Za-z0-9_.-]+\.md$' -or
     $_ -match '^docs/valantyr/11-brand/(tokens\.json|concept\.html|wordmark\.svg|valantyr\.svg)$' -or

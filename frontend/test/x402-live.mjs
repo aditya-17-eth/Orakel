@@ -27,7 +27,8 @@ const address = buyer.publicKey();
 assert.notEqual(address, receiver);
 const asset = new Asset('VUSD', VUSD_ISSUER);
 const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
-const directory = fileURLToPath(new URL('../../target/valantyr-x402/', import.meta.url));
+const directory = fileURLToPath(new URL(target.protocol === 'https:'
+  ? '../../target/valantyr-x402-production/' : '../../target/valantyr-x402/', import.meta.url));
 mkdirSync(directory, {recursive:true});
 const path = label => join(directory, `${label}.json`);
 const save = (label, value) => writeFileSync(path(label), JSON.stringify(value, null, 2)+'\n', {flag:'wx',flush:true});

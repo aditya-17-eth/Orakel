@@ -29,13 +29,15 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 **Stellar testnet contract** [CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT](https://stellar.expert/explorer/testnet/contract/CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT)
 
-**Source release** [Valantyr Full Orbit source (5021939)](https://github.com/aditya-17-eth/Orakel/tree/50219392c6afbb62d6c983b1d10e58bcd4ae5a6a)
+**Source release** [Valantyr Full Orbit release branch](https://github.com/aditya-17-eth/Orakel/tree/valantyr/full-orbit-release)
 
 **Demo video** [Download the narrated 141-second walkthrough](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Release and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)
 
 ## Stellar 2026 ecosystem relevance
 
-The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach, agent payments and protocol upgrades. Valantyr directly uses Reflector historical prices, native Varial wallet signing and x402 Stellar exact payments. The [developer API](https://orakel-one.vercel.app/developers) charges 0.01 disposable test VUSD for a structured market report. A [confirmed x402 settlement](https://stellar.expert/explorer/testnet/tx/282f0aff7c0fca78079deb865373cdcfdeb7808293ce5da47114a985a4b9a0af) unlocked the report during local validation, and the public release returns the same HTTP 402 terms. Its Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. Post-quantum signature verification and cross-chain integrations remain research.
+The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach, agent payments and protocol upgrades. Valantyr directly uses Reflector historical prices, native Varial wallet signing and x402 Stellar exact payments. The [developer API](https://orakel-one.vercel.app/developers) charges 0.01 disposable test VUSD for a structured market report. A [confirmed x402 settlement](https://stellar.expert/explorer/testnet/tx/c92da587ebf0f55d5e7ebdd6bf91466162e66c6aefd40fba4932f12e7f562ab6) changed the public API response from HTTP 402 to HTTP 200 and unlocked a report for Market #6. Its Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. Post-quantum signature verification and cross-chain integrations remain research.
+
+A separate [Smart Account Kit and Protocol 27 pilot](../12-validation/smart-account.md) deployed a wallet with a software WebAuthn test authenticator, installed an expiring VUSD rule, and settled a [0.01 VUSD delegated transfer](https://stellar.expert/explorer/testnet/tx/350be6cb5761ffe108c5d6316a9c6f2c163c9914f7fb25a71488019e62706527). RPC simulations rejected both a single over-limit transfer and a second transfer after the allowance was consumed.
 
 ## Development history and limitations
 
