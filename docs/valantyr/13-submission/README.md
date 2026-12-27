@@ -13,7 +13,7 @@ Run `./scripts/valantyr-package.ps1` in the source checkout with PowerShell 7, G
 ## Release status and remaining work
 
 1. The testnet app was promoted to the existing production domain. Desktop/mobile QA, native Varial trading and liquidity, both payouts, the signed profile, 126 automated tests, 49 indexed transactions and all 16 public evidence/criteria files were verified.
-2. A 141-second narrated walkthrough using captured deployed screens and verified transaction records was exported locally. Review it before uploading a video link.
+2. The 141-second narrated walkthrough using captured deployed screens and verified transaction records is published as a [GitHub release asset](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026). The uploaded video digest matches the reviewed local export.
 3. The six historical markets are settled. [Market 6](https://orakel-one.vercel.app/market/6) is open for judge trading until January 3, 2027 at 11:59 UTC. Its creation event, public rule and starting liquidity are verified. The local indexer is running with scheduled restarts, and the Windows host must remain awake and online.
 4. The [final source revision](https://github.com/aditya-17-eth/Orakel/tree/50219392c6afbb62d6c983b1d10e58bcd4ae5a6a) is public, with the verified source and open-market records on the dedicated release branch. Confirm the official rules and reuse disclosure, and obtain the owner's authorization before submitting the entry.
 

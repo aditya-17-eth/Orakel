@@ -31,6 +31,8 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 **Source release** [Valantyr Full Orbit source (5021939)](https://github.com/aditya-17-eth/Orakel/tree/50219392c6afbb62d6c983b1d10e58bcd4ae5a6a)
 
+**Demo video** [Download the narrated 141-second walkthrough](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Release and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)
+
 ## Stellar 2026 ecosystem relevance
 
 The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach and protocol upgrades. Valantyr directly uses Reflector historical prices and native Varial wallet signing. Its frozen Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. The project does not implement post-quantum signature verification, agent payment rails or the listed cross-chain integrations.
@@ -45,6 +47,6 @@ The saved transactions are from testnet rehearsals with valueless VUSD. The oper
 
 - Confirm eligibility, registration and derivative-project disclosure against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
 - Use the published source revision linked above and compare it against the baseline. The predecessor link alone cannot reproduce Valantyr.
-- Review the narrated demo and publish the approved video link if including it in the entry.
-- The source release is public and the deployed app passed its historical and open-market checks. Media upload and portal submission remain pending.
+- The narrated demo and optional captions are public release assets. The video digest matches the local export.
+- The source release is public and the deployed app passed its historical and open-market checks. Portal submission remains pending.
 - Market 6 is open and its creation event is indexed. Keep the Windows indexer host awake and online and ensure a keeper captures the exact January 3 observation.
