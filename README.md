@@ -16,8 +16,6 @@ Prediction markets on Stellar with reproducible settlement, transparent trading,
 
 **[Launch video · 59 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [Full demo · 2 minutes 21 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4)**
 
-Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
-
 </div>
 
 ## Full Orbit scope and reuse disclosure
@@ -49,7 +47,7 @@ Our first use case is an objective cryptocurrency price market. The project is a
 ## Try the live application
 
 1. Open the [Valantyr faucet](https://orakel-one.vercel.app/faucet) and connect a Stellar testnet wallet such as Varial.
-2. Fund the wallet with test XLM for network fees, then request 25 test VUSD. Claims are available once per wallet every 24 hours while supplies last.
+2. Fund the wallet with [test XLM from Stellar Friendbot](https://lab.stellar.org/account/fund) for network fees, then request 25 test VUSD. Claims are available once per wallet every 24 hours while supplies last.
 3. Visit [Market #6](https://orakel-one.vercel.app/market/6), choose YES or NO, review the execution quote and sign a trade.
 4. Explore the chart, market statistics, portfolio, leaderboard and published resolution criteria.
 5. Visit the [settlement explorer](https://orakel-one.vercel.app/#records), select **Challenged** or **Uncontested**, and press **Verify evidence**. This works without a connected wallet.
@@ -64,6 +62,10 @@ Our first use case is an objective cryptocurrency price market. The project is a
 | Published rule | [SHA-256 committed criteria](https://orakel-one.vercel.app/api/criteria/dd650ab4343bbde4ba98767e38c6a6656eb6c0481fc1a10ee4b41f62abc51fae) |
 
 Two additional testnet markets cover [gold](https://orakel-one.vercel.app/market/7) and [Nvidia xStock](https://orakel-one.vercel.app/market/8). Their [resolution notes](docs/valantyr/12-validation/non-crypto-markets.md) show how to reproduce each observation from free public data.
+
+## Feedback for users, testers, and judges
+
+Tell us what worked, what was confusing, or what went wrong. If you hit an issue, include the market or page and the steps to reproduce it. [Leave feedback](https://docs.google.com/forms/d/e/1FAIpQLSdyXMkzMsuvVnhvkhEl5KIaklc4GChmdkSmF06heopTouQzug/viewform?usp=publish-editor) · [View feedback responses](https://docs.google.com/spreadsheets/d/1WE_Lx3fRY3-PhoXKgbeXTY54Zhi_1GRPWFHQ0nwzBdo/preview)
 
 ## Product
 
