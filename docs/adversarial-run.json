@@ -1,0 +1,10 @@
+{
+  "marketId": 2,
+  "date": "2026-07-22",
+  "propose": { "txHash": "TODO", "closedAt": "TODO", "outcome": "NO", "actor": "keeper (LIE_MODE)" },
+  "dispute": { "txHash": "TODO", "closedAt": "TODO", "outcome": "YES", "actor": "watcher" },
+  "resolve": { "txHash": "TODO", "closedAt": "TODO", "outcome": "YES", "actor": "2-of-3 arbiters" },
+  "disputeDelaySeconds": "TODO",
+  "keeperBondForfeited": "TODO",
+  "watcherPayout": "TODO"
+}

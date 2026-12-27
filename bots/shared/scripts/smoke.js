@@ -39,8 +39,9 @@ await step('simulate market_count', async () => {
 await step('pollEvents(latest - 5000)', async () => {
   const { sequence } = await config.server.getLatestLedger();
   const from = Math.max(1, sequence - 5000);
-  const { events, latestLedger, nextLedger } = await pollEvents(from);
-  console.log(`  ledgers ${from}..${latestLedger}: ${events.length} events, nextLedger=${nextLedger}`);
+  // pollEvents takes an options object, not a positional ledger.
+  const { events, latestLedger, cursor } = await pollEvents({ startLedger: from });
+  console.log(`  ledgers ${from}..${latestLedger}: ${events.length} events, cursor=${cursor}`);
   for (const ev of events.slice(0, 5)) console.log(`    - ${ev.name} @ ledger ${ev.ledger}`);
 });
 

@@ -1,0 +1,201 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Valantyr — see docs/valantyr/11-brand/tokens.json */
+@theme inline {
+  /* Fonts (wired to next/font CSS vars set in layout.tsx) */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-heading: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand surfaces */
+  --color-background: var(--background);
+  --color-background-deep: var(--background-deep);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+
+  /* Text ramp */
+  --color-secondary-fg: var(--secondary-fg);
+  --color-muted-fg: var(--muted-fg);
+  --color-dim: var(--dim);
+
+  /* Accent + semantic */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-yes: var(--yes);
+  --color-yes-strong: var(--yes-strong);
+  --color-no: var(--no);
+  --color-no-strong: var(--no-strong);
+  --color-warning: var(--warning);
+  --color-lime: var(--lime);
+
+  /* shadcn primitive mappings (so ui/* inherits the theme) */
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--surface-raised);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--muted-fg);
+  --color-accent: var(--surface-raised);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--no);
+  --color-border: var(--border);
+  --color-input: var(--border-strong);
+  --color-ring: var(--primary);
+
+  /* Chart series (Recharts reads these via CSS vars) */
+  --color-chart-1: var(--primary);
+  --color-chart-2: var(--yes);
+  --color-chart-3: var(--no);
+  --color-chart-4: var(--muted-fg);
+  --color-chart-5: var(--dim);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+}
+
+:root {
+  --background: #f3f7f6;
+  --background-deep: #e8f0ef;
+  --foreground: #102d38;
+  --surface: #ffffff;
+  --surface-raised: #e9f1f0;
+  --secondary-fg: #294953;
+  --muted-fg: #49656d;
+  --dim: #526b73;
+  --border: #d2e1de;
+  --border-strong: #a6bfbc;
+  --border-stronger: #739693;
+  --primary: #2265d8;
+  --primary-hover: #154caa;
+  --primary-foreground: #ffffff;
+  --yes: #00796f;
+  --yes-strong: #00635a;
+  --no: #af3344;
+  --no-strong: #9b2337;
+  --warning: #874106;
+  --dispute: #b65a08;
+  --lime: #00796f;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-width: 0;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(34, 101, 216, 0.16);
+    touch-action: manipulation;
+  }
+  main, main > *, main section {
+    min-width: 0;
+  }
+  body :where(h1, h2, h3, dd, p) {
+    overflow-wrap: anywhere;
+  }
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+  ::selection {
+    background: rgba(34, 101, 216, 0.16);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+  /* Tabular, aligned numerics everywhere mono is used */
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Thin, unobtrusive scrollbars matching the reading surface */
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 9999px;
+  }
+  .signal-grid {
+    background-image:
+      linear-gradient(rgba(16, 45, 56, 0.075) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(16, 45, 56, 0.075) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: linear-gradient(to bottom, black, transparent 92%);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s ease-out forwards;
+}
+
+@keyframes market-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.market-tape {
+  animation: market-tape 22s linear infinite;
+  will-change: transform;
+}
+
+@media (max-width: 767px) {
+  .mobile-safe-bottom {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .market-tape {
+    animation: none;
+  }
+}

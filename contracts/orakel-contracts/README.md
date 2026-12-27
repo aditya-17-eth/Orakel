@@ -12,12 +12,14 @@ Binary prediction markets (any sport, any objectively verifiable event) with:
 
 State machine: `Open → (trading locked by time) → Proposed → [Disputed] → Resolved`
 
+The lending development crate is separate from the frozen Valantyr P1 contract in `contracts/prediction-market`.
+
 ## Build & test
 
 ```bash
-cd contracts/prediction-market
-cargo test                       # 14 unit tests
-stellar contract build           # produces the wasm
+cd contracts/prediction-market-lending
+cargo test                       # 25 unit tests
+cargo build --release --target wasm32v1-none
 ```
 
 Verified with `soroban-sdk 21.7.7`. On latest SDK (22/23): bump the version in Cargo.toml and change `env.register_contract(None, OrakelMarket)` to `env.register(OrakelMarket, ())` in `src/test.rs`.
@@ -26,7 +28,7 @@ Verified with `soroban-sdk 21.7.7`. On latest SDK (22/23): bump the version in C
 
 ```bash
 stellar contract deploy \
-  --wasm target/wasm32-unknown-unknown/release/orakel_prediction_market.wasm \
+  --wasm target/wasm32v1-none/release/orakel_prediction_market_lending.wasm \
   --source deployer --network testnet
 
 # USDC SAC on testnet (or wrap the issued asset):
@@ -71,7 +73,7 @@ Rule of thumb: `bond ≥ initial_liquidity` (see SECURITY_REVIEW.md, M-1).
 ## Bot integration
 
 - **Keeper (AI Result Agent):** after `resolve_time`, parse the official result
-  from the named source, call `propose`. Publish the raw source snapshot + parse.
+  from the named source, call `propose` with its evidence commitment. Publish the raw source snapshot + parse.
 - **Watcher (separate key, separate data source):** poll `propose` events; if its
   own parse disagrees, call `dispute` immediately. This is your only automated
   defense against H-3 — do not skip it.
@@ -79,8 +81,8 @@ Rule of thumb: `bond ≥ initial_liquidity` (see SECURITY_REVIEW.md, M-1).
   (permissionless). Then nudge users to `claim` / `claim_lp`.
 
 Key read entrypoints for the indexer/frontend: `get_market`, `yes_price_bps`,
-`get_user_position`, `get_user_lp`, `market_count`, plus events:
-`mkt_new, buy, sell, liq_add, liq_rem, borrow, repay, loan_set, propose, dispute, final, arb_res, claim, claim_lp, paused, arbiter, feeswd`.
+`get_user_position`, `get_user_loan`, `get_user_lp`, `market_count`, plus events:
+`mkt_new, buy, sell, liq_add, liq_rem, borrow, repay, loan_set, propose, evidence, dispute, final, arb_res, claim, claim_lp, paused, arbiter, feeswd`.
 
 ## Loans and leverage
 
@@ -99,6 +101,6 @@ and third-party audit.
 
 ## Files
 
-- `contracts/prediction-market/src/lib.rs` — the contract
-- `contracts/prediction-market/src/test.rs` — 14 tests (lifecycle, dispute, caps, locks, pause, AMM invariants)
+- `contracts/prediction-market-lending/src/lib.rs` — the contract
+- `contracts/prediction-market-lending/src/test.rs` — 25 tests (lifecycle, dispute, caps, locks, pause, AMM invariants)
 - `SECURITY_REVIEW.md` — threat model + findings (read H-1..H-3 before the pitch Q&A)

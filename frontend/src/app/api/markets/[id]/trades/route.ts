@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSupabaseAdmin, CONTRACT_ID } from "@/lib/supabase-server";
+import { readEventHistory } from "@/lib/event-history";
+import {
+  TRADE_NAMES,
+  tradeToPoint,
+  type PricePoint,
+} from "@/lib/events";
+
+export const dynamic = "force-dynamic";
+
+const RANGE_MS: Record<string, number> = {
+  "1H": 60 * 60 * 1000,
+  "24H": 24 * 60 * 60 * 1000,
+};
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const range = req.nextUrl.searchParams.get("range") ?? "ALL";
+
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return NextResponse.json({ points: [], totalVolume: 0, configured: false });
+  }
+
+  const windowMs = Object.hasOwn(RANGE_MS, range) ? RANGE_MS[range] : null;
+  const cutoff = windowMs ? new Date(Date.now() - windowMs).toISOString() : undefined;
+  const rows = await readEventHistory(supabase, CONTRACT_ID, TRADE_NAMES, { marketId: id }, cutoff);
+  if (!rows) {
+    // Degrade gracefully (bad key, network, etc.) so read-only pages show a
+    // clean empty state rather than throwing.
+    return NextResponse.json({ points: [], totalVolume: 0, configured: false });
+  }
+
+  const points: PricePoint[] = [];
+  let totalVolume = 0;
+  for (const row of rows) {
+    const point = tradeToPoint(row);
+    if (!point) continue;
+    points.push(point);
+    totalVolume += point.volume;
+  }
+
+  return NextResponse.json({ points, totalVolume, configured: true });
+}
