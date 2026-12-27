@@ -261,6 +261,9 @@ These are projected milestones for 2027. Timing depends on tester feedback, inte
 | February–March 2027 | Publish an SDK and examples for market data and the x402 API. Prototype passkey onboarding and scoped spending in the app using Smart Account Kit and Protocol 27 delegation on testnet. |
 | April–June 2027 | Evaluate a four-source median for eligible price feeds. Test how settlement handles inconsistent prices and missing observations. Explore independent dispute review and prototype an MPP integration for market reports. |
 | July 2027 onward | Assess cross-chain collateral and payments. Decide whether to pursue a limited Valantyr mainnet pilot after an external security review, independent dispute review, and testnet reliability checks. |
+| Late 2027 onward | Prototype **zero-knowledge proofs for market resolution** on testnet. Evaluate Groth16 verification through RISC Zero and Noir with UltraHonk using Stellar's [Protocol 25 X-Ray and Protocol 26 Yardstick primitives](https://stellar.org/protocol-upgrades). The goal is to prove that a published rule was applied to committed inputs. |
+| Late 2027 onward | Evaluate **post-quantum ML-DSA signature verification** for resolution attestations using Soroban's CAP-87 support in [Protocol 30 Bell](https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide). |
+| Late 2027 onward | Develop a **game-day prediction markets RFP concept** for the [Stellar Community Fund RFP track](https://stellar.org/blog/ecosystem/introducing-scf-v7). Prototype a testnet pick'em for one esports match using play tokens, a published official results source, a pre-match cutoff, and replayable settlement. |
 
 ## Current release
 
