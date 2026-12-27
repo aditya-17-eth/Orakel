@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/valantyr/11-brand/wordmark.svg" alt="Valantyr" width="300">
+<img src="docs/valantyr/11-brand/app-wordmark.svg" alt="Valantyr" width="300">
 
 # Valantyr
 
