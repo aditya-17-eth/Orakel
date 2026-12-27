@@ -1,5 +1,6 @@
 import { MarketState, Outcome } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { marketCategoryLabel } from "@/lib/market-browser";
 
 /** Market state badge. Disputed is deliberately the loudest — it is the product. */
 export function StatusBadge({
@@ -55,7 +56,7 @@ export function CategoryChip({
         className
       )}
     >
-      {category === "crypto_price" ? "Crypto price" : category || "General"}
+      {marketCategoryLabel(category)}
     </span>
   );
 }

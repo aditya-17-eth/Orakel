@@ -1,7 +1,8 @@
 # P1 testnet only. The protected admin credential is read only for create.
 param(
-  [Parameter(Mandatory, Position=0)][ValidateSet('plan','create','status')][string]$Mode,
+  [Parameter(Mandatory, Position=0)][ValidateSet('plan','create','status','observe')][string]$Mode,
   [string]$ResolveAt,
+  [ValidateSet('crypto_price','forex','tokenized_stock')][string]$Category = 'crypto_price',
   [string]$Asset = 'BTC',
   [string]$Threshold = 'auto',
   [ValidateRange(1,10000)][int]$Liquidity = 100,
@@ -24,7 +25,7 @@ try {
   }
   if ($Mode -eq 'plan') {
     if (!$ResolveAt) { throw 'Supply -ResolveAt as an ISO UTC timestamp.' }
-    node bots/shared/scripts/judge-market.js plan $ResolveAt $Asset $Threshold $Liquidity $Bond $PositionCap $DisputeWindow
+    node bots/shared/scripts/judge-market.js plan $ResolveAt $Asset $Threshold $Liquidity $Bond $PositionCap $DisputeWindow $Category
   } else {
     if (!$Listing) { throw 'Supply the listing digest from plan.' }
     node bots/shared/scripts/judge-market.js $Mode $Listing

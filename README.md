@@ -45,6 +45,8 @@ Our first use case is an objective cryptocurrency price market. The project is a
 | On-chain creation | [Stellar Expert transaction](https://stellar.expert/explorer/testnet/tx/5c0322e4afc5ed5ea71bdd4e667e1d2417263a2aad289919d6e7df35766e3e2c) |
 | Published rule | [SHA-256 committed criteria](https://orakel-one.vercel.app/api/criteria/dd650ab4343bbde4ba98767e38c6a6656eb6c0481fc1a10ee4b41f62abc51fae) |
 
+Two additional testnet markets cover [gold](https://orakel-one.vercel.app/market/7) and [Nvidia xStock](https://orakel-one.vercel.app/market/8). Their [resolution notes](docs/valantyr/12-validation/non-crypto-markets.md) show how to reproduce each observation from free public data.
+
 ## Product
 
 - **Markets and trading** — illustrated cards, market discovery and filters, live binary probabilities, buy and sell quotes, explicit market fees, slippage protection and estimated payouts.

@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { displayYesFraction } from "@/lib/contract";
 import { cents, dateTime } from "@/lib/format";
-import { marketIllustration, marketPhase } from "@/lib/market-browser";
+import { marketCategoryLabel, marketIllustration, marketPhase } from "@/lib/market-browser";
 import { ASSET_LABEL } from "@/lib/stellar";
 import { MarketState, Outcome, type ParsedMarket } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,8 +35,8 @@ export function MarketCard({ market, now, compact = false }: { market: ParsedMar
     <article className="flex min-w-0 flex-col gap-3">
       <div className={"flex flex-1 flex-col rounded-lg border bg-card " + (compact ? "min-h-[220px] gap-3 p-4" : "min-h-[280px] gap-4 p-4 sm:p-6")}>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="capitalize">
-            {category.replaceAll("_", " ") || "General"} / #{id}
+          <span>
+            {marketCategoryLabel(category)} / #{id}
           </span>
           <span className="rounded-md border bg-background px-2 py-1 font-bold text-foreground">
             {status}

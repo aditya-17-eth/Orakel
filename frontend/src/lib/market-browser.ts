@@ -3,6 +3,15 @@ import type { Settlement } from "./record";
 
 export const phases = ["All", "Open", "In review", "Resolved"] as const;
 
+export function marketCategoryLabel(category: string) {
+  const labels: Record<string, string> = {
+    crypto_price: "Crypto price",
+    forex: "Forex & metals",
+    tokenized_stock: "Tokenized stocks",
+  };
+  return labels[category] ?? (category.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) || "General");
+}
+
 export function marketPhase(m: Pick<ParsedMarket, "state" | "lockTime">, now: number) {
   if (m.state === 3) return "Resolved";
   return m.state === 0 && m.lockTime.getTime() > now ? "Open" : "In review";
@@ -11,7 +20,8 @@ export function marketPhase(m: Pick<ParsedMarket, "state" | "lockTime">, now: nu
 export function matchesSearch(m: Pick<ParsedMarket, "id" | "category" | "question">, term: string) {
   const query = term.trim().toLowerCase();
   if (/^#\d+$/.test(query)) return m.id === Number(query.slice(1));
-  return [m.question, m.category.replaceAll("_", " "), String(m.id)]
+  const asset = /^Will XAU\/USD\b/.test(m.question) ? "Gold" : /^Will NVDAX\/USD\b/.test(m.question) ? "Nvidia NVDAx" : "";
+  return [m.question, marketCategoryLabel(m.category), m.category.replaceAll("_", " "), asset, String(m.id)]
     .some(value => value.toLowerCase().includes(query));
 }
 
@@ -36,7 +46,7 @@ export function marketIllustration(category: string, id: number): string {
 
   if (/\b(crypto|cryptocurrency|blockchain|bitcoin|ethereum|defi|web3)\b/.test(normalized)) {
     illustration = id % 2 === 0 ? "crypto-chain" : "crypto-network";
-  } else if (/\b(economy|economics|finance|forex|commodity|commodities|stocks|business|markets)\b/.test(normalized)) {
+  } else if (/\b(economy|economics|finance|forex|commodity|commodities|stocks?|business|markets)\b/.test(normalized)) {
     illustration = "economy";
   } else if (/\b(sports?|football|soccer|basketball|tennis|cricket|esports|baseball)\b/.test(normalized)) {
     illustration = "sports";

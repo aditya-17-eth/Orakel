@@ -33,6 +33,8 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 **Demo video** [Download the narrated 141-second walkthrough](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Release and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)
 
+The testnet also offers [Gold #7](https://orakel-one.vercel.app/market/7) and [Nvidia xStock #8](https://orakel-one.vercel.app/market/8). Their [published rules](../12-validation/non-crypto-markets.md) pin the exact Reflector gold tick and the completed, traded Kraken NVDAx/USD hourly candle. These are open listings with future observation times.
+
 ## Stellar 2026 ecosystem relevance
 
 The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach, agent payments and protocol upgrades. Valantyr directly uses Reflector historical prices, native Varial wallet signing and x402 Stellar exact payments. The [developer API](https://orakel-one.vercel.app/developers) charges 0.01 disposable test VUSD for a structured market report. A [confirmed x402 settlement](https://stellar.expert/explorer/testnet/tx/c92da587ebf0f55d5e7ebdd6bf91466162e66c6aefd40fba4932f12e7f562ab6) changed the public API response from HTTP 402 to HTTP 200 and unlocked a report for Market #6. Its Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. Post-quantum signature verification and cross-chain integrations remain research.

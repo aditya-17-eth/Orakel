@@ -63,6 +63,11 @@ export function CriteriaPanel({ market }: { market: ParsedMarket }) {
   const comparator = rule?.comparator === "gte" ? "at or above" : rule?.comparator === "gt" ? "above"
     : rule?.comparator === "lte" ? "at or below" : rule?.comparator === "lt" ? "below" : null;
   const threshold = rule && typeof rule.threshold_usd === "string" && /^\d+(\.\d+)?$/.test(rule.threshold_usd) ? rule.threshold_usd : null;
+  const candleStart = rule?.sampling === "closed_candle" && rule?.pair === "NVDAx/USD" &&
+    rule?.oracle === "https://api.kraken.com/0/public/OHLC" && typeof rule.candle_start === "number" &&
+    Number.isSafeInteger(rule.candle_start) && rule.candle_start === resolveMs / 1000 - 3600 ? rule.candle_start : null;
+  const stockData = candleStart === null ? null :
+    "https://api.kraken.com/0/public/OHLC?" + new URLSearchParams({ pair: "NVDAx/USD", asset_class: "tokenized_asset", interval: "60", since: String(candleStart - 1) });
 
   return (
     <section id="resolution-rules" aria-labelledby="resolution-rules-heading" className="scroll-mt-24 rounded-lg border bg-surface p-4 sm:p-5">
@@ -74,15 +79,21 @@ export function CriteriaPanel({ market }: { market: ParsedMarket }) {
             : current.error ? <p role="alert" className="text-sm text-warning">{current.error}</p>
             : <>
               <span className="text-xs font-bold text-yes">Rule file hash verified</span>
-              {comparator && threshold && typeof rule?.asset === "string" ? (
-                <p className="mt-2 text-sm leading-5"><strong>Yes</strong> if {rule.asset}/USD is {comparator} ${threshold} at {dateTime(market.resolveTime)}. Otherwise the binary outcome is No, subject to the published rules.</p>
+              {candleStart !== null && comparator && threshold ? (
+                <>
+                  <p className="mt-2 text-sm leading-5"><strong>Yes</strong> if the Kraken NVDAx/USD token’s completed hourly candle closes {comparator} ${threshold}. Otherwise the binary outcome is No, subject to the published rules.</p>
+                  <p className="mt-2 text-sm leading-5">Candle window {dateTime(new Date(candleStart * 1000))} to {dateTime(market.resolveTime)}. The candle must have at least one trade.</p>
+                </>
+              ) : comparator && threshold && typeof rule?.asset === "string" ? (
+                <p className="mt-2 text-sm leading-5"><strong>Yes</strong> if {rule.asset === "XAU" ? "Gold (XAU/USD)" : `${rule.asset}/USD`} is {comparator} ${threshold} at {dateTime(market.resolveTime)}. Otherwise the binary outcome is No, subject to the published rules.</p>
               ) : <p className="mt-2 text-sm">Read the committed file for the exact decision rule.</p>}
               {typeof rule?.unavailable === "string" && <p className="mt-2 text-xs leading-5 text-muted-foreground">{rule.unavailable}</p>}
             </>}
         </div>
       )}
       <dl className="mt-3 divide-y divide-border">
-        {typeof rule?.oracle === "string" && <Row label="Oracle"><span className="break-all font-mono text-xs">{rule.oracle}</span></Row>}
+        {stockData ? <Row label="Price source"><a href={stockData} target="_blank" rel="noreferrer" className="text-brand-link underline">Kraken public hourly candles</a></Row>
+          : typeof rule?.oracle === "string" && <Row label="Oracle"><span className="break-all font-mono text-xs">{rule.oracle}</span></Row>}
         <Row label="Criteria reference">
           {digest ? (
             <a className="break-all text-brand-link hover:underline" href={"/api/criteria/" + digest} download>

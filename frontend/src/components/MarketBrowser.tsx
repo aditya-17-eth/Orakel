@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, Search, ArrowRight } from "lucide-react";
 import { getMarketCount, getMarket } from "@/lib/contract";
 import { NETWORK_LABEL } from "@/lib/stellar";
-import { marketPhase, matchesSearch, phases } from "@/lib/market-browser";
+import { marketCategoryLabel, marketPhase, matchesSearch, phases } from "@/lib/market-browser";
 import { MarketCard, MarketCardSkeleton } from "./MarketCard";
 import type { ParsedMarket } from "@/lib/types";
 import type { Settlement } from "@/lib/record";
@@ -83,7 +83,7 @@ export function MarketBrowser({ records }: { records: Settlement[] }) {
           {["", ...categories].map(value => (
             <button key={value} type="button" aria-pressed={category === value} onClick={() => setCategory(value)}
               className="min-h-11 border-b-2 border-transparent px-1 text-sm text-muted-foreground hover:text-primary aria-pressed:border-primary aria-pressed:font-bold aria-pressed:text-primary">
-              {value ? value.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()) : "All markets"}
+              {value ? marketCategoryLabel(value) : "All markets"}
             </button>
           ))}
         </div>

@@ -9,8 +9,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { verifyFreeze, optimized } from '../full-orbit.js';
 import { read, preview, server, passphrase, checkNetwork, call } from './testnet-rpc.js';
 import { addr, str, sym, u64, i128 } from '../scval.js';
-import { criteriaRef, digest, rulesFor, serialize } from '../settlement.js';
+import { criteriaRef, digest, evaluatePrice, labels, rulesFor, serialize } from '../settlement.js';
 import { publicRoot, saveBytes } from '../evidence-files.js';
+import { stockFeed, stockPriceAt } from '../kraken-stock.js';
 
 const run = JSON.parse(readFileSync(join(publicRoot, 'runs/p1.json')));
 const { contract, token, accounts: roles } = run;
@@ -22,6 +23,7 @@ Object.assign(process.env, { NETWORK: 'testnet', NETWORK_PASSPHRASE: passphrase,
   MARKET_ABI: 'v1', CONTRACT_ID: contract, RPC_URL: origin, SUBMIT_RPC_URL: origin,
   REFLECTOR_CONTRACT: run.feed.oracle, LIE_MODE: 'false', KEEPER_SECRET: '' });
 const { feedFor, otherAsset, priceAt } = await import('../reflector.js');
+const { oracleForCategory } = await import('../oracle.js');
 const now = () => Math.floor(Date.now() / 1000);
 const listings = join(publicRoot, 'listings');
 const hub = fileURLToPath(new URL('../../../target/valantyr-listings/', import.meta.url));
@@ -41,7 +43,15 @@ async function preflight() {
   assert.equal(settings.get('Admin'), roles.admin);
   assert.equal(settings.get('Token'), token);
   assert(!settings.get('Paused'));
-  return feedFor(run.feed.oracle);
+}
+
+async function listingFeed(category) {
+  if (category === 'tokenized_stock') return stockFeed('testnet', contract);
+  assert(['crypto_price', 'forex'].includes(category), 'Unsupported price category');
+  const oracle = oracleForCategory(category);
+  assert(oracle, 'No oracle is configured for this category');
+  assert.deepEqual(await read(oracle, 'base'), ['Other', 'USD'], 'Expected a USD-quoted feed');
+  return feedFor(oracle);
 }
 
 function operation(plan) {
@@ -60,21 +70,32 @@ async function previewPlan(plan, key = Keypair.fromPublicKey(roles.admin)) {
   return tx;
 }
 
-async function planMarket(feed, args) {
-  const [date, symbol = 'BTC', threshold = 'auto', liquidity = '100', bond = '100', cap = '50', window = '900'] = args;
+async function planMarket(args) {
+  const [date, symbol = 'BTC', threshold = 'auto', liquidity = '100', bond = '100', cap = '50', window = '900', category = 'crypto_price'] = args;
+  const feed = await listingFeed(category);
   assert(/^[A-Z0-9]{2,6}$/.test(symbol));
   const resolve = Date.parse(date) / 1000;
   assert(Number.isSafeInteger(resolve) && resolve > now() + 600 && resolve % feed.resolution === 0, 'Use a future ISO UTC timestamp on the oracle grid');
   assert(/^\d+$/.test(liquidity) && /^\d+$/.test(bond) && /^\d+$/.test(cap) && /^\d+$/.test(window));
-  const last = await read(feed.oracle, 'lastprice', [otherAsset(symbol)]);
-  assert(now() - Number(last.timestamp) < 900 && Number(last.timestamp) <= now(), 'Oracle observation is stale');
-  assert((await priceAt(symbol, Number(last.timestamp), feed.oracle, feed.resolution))?.price === last.price);
-  const scale = 10n ** BigInt(feed.decimals);
-  const level = threshold === 'auto' ? String(symbol === 'BTC' ? ((last.price + 250n * scale) / (500n * scale)) * 500n : last.price / scale) : threshold;
+  const stock = category === 'tokenized_stock';
+  const lock = stock ? resolve - feed.resolution - 60 : resolve - 60;
+  let level = threshold;
+  if (stock) {
+    const lastClosed = Math.floor(now() / feed.resolution) * feed.resolution;
+    assert(await stockPriceAt(symbol, lastClosed), 'No traded NVDAx/USD candle in the most recently closed hour');
+  } else {
+    const last = await read(feed.oracle, 'lastprice', [otherAsset(symbol)]);
+    assert(now() - Number(last.timestamp) < 900 && Number(last.timestamp) <= now(), 'Oracle observation is stale');
+    assert((await priceAt(symbol, Number(last.timestamp), feed.oracle, feed.resolution))?.price === last.price);
+    if (threshold === 'auto' && category === 'crypto_price') {
+      const scale = 10n ** BigInt(feed.decimals);
+      level = String(symbol === 'BTC' ? ((last.price + 250n * scale) / (500n * scale)) * 500n : last.price / scale);
+    }
+  }
   assert(/^[0-9]+(?:\.[0-9]+)?$/.test(level) && Number(level) > 0, 'Supply a positive threshold');
   const market = { network: 'testnet', contract, market_id: Number(await read(contract, 'market_count')),
-    category: 'crypto_price', question: `Will ${symbol}/USD be at or above $${level} at ${new Date(resolve * 1000).toISOString().slice(0,19).replace('T',' ')} UTC?`,
-    resolve_time: resolve, lock_time: resolve - 60, dispute_window: Number(window),
+    category, question: `Will ${symbol}/USD be at or above $${level} at ${new Date(resolve * 1000).toISOString().slice(0,19).replace('T',' ')} UTC?`,
+    resolve_time: resolve, lock_time: lock, dispute_window: Number(window),
     position_cap: String(BigInt(cap) * 10000000n), bond: String(BigInt(bond) * 10000000n), liquidity: String(BigInt(liquidity) * 10000000n) };
   const rules = rulesFor(market, feed);
   market.criteria_ref = criteriaRef(rules);
@@ -88,17 +109,19 @@ async function planMarket(feed, args) {
   console.log(JSON.stringify({ ...market, manifest: file, feeBidXLM: Number(tx.fee) / 1e7, adminBalance: String(await cash(roles.admin)) }, null, 2));
 }
 
-async function getPlan(hash, feed) {
+async function getPlan(hash) {
   assert(/^[a-f0-9]{64}$/.test(hash), 'Supply the listing digest');
   const plan = JSON.parse(readFileSync(join(listings, hash + '.json')));
   assert.equal(plan.network, 'testnet');
   assert.equal(plan.contract, contract);
   assert.equal(plan.criteria_ref, 'sha256:' + hash);
-  assert.equal(criteriaRef(rulesFor(plan, feed)), plan.criteria_ref);
+  const feed = await listingFeed(plan.category);
+  const rules = rulesFor(plan, feed);
+  assert.equal(criteriaRef(rules), plan.criteria_ref);
   const response = await fetch(`${site}/api/criteria/${hash}`, { redirect: 'error', signal: AbortSignal.timeout(15000) });
   assert.equal(response.status, 200, 'Publish the criteria on the production site first');
   assert.equal(digest(Buffer.from(await response.arrayBuffer())), hash, 'Published rule does not match');
-  return plan;
+  return { plan, feed, rules };
 }
 
 async function status(plan) {
@@ -146,10 +169,22 @@ async function create(plan, hash) {
 }
 
 const [mode, ...args] = process.argv.slice(2);
-const feed = await preflight();
-if (mode === 'plan') await planMarket(feed, args);
-else if (mode === 'create' || mode === 'status') {
-  const plan = await getPlan(args[0], feed);
+await preflight();
+if (mode === 'plan') await planMarket(args);
+else if (mode === 'create' || mode === 'status' || mode === 'observe') {
+  const { plan, feed, rules } = await getPlan(args[0]);
   if (mode === 'create') await create(plan, args[0]);
-  else await status(plan);
-} else throw Error('Use plan, create or status');
+  else if (mode === 'status') await status(plan);
+  else {
+    assert(now() >= plan.resolve_time, 'Observation time has not arrived');
+    const tick = plan.category === 'tokenized_stock'
+      ? await stockPriceAt(rules.asset, plan.resolve_time)
+      : await priceAt(rules.asset, plan.resolve_time, feed.oracle, feed.resolution);
+    assert(tick, 'Committed observation unavailable. Follow the published missing-data policy.');
+    console.log(JSON.stringify({
+      oracle: feed.oracle, asset: rules.asset, timestamp: tick.sampledTimestamp,
+      raw_price: String(tick.price), decimals: tick.decimals,
+      threshold: rules.threshold_usd, expected: labels[evaluatePrice(plan, feed, tick)], candle: tick.candle,
+    }));
+  }
+} else throw Error('Use plan, create, status or observe');

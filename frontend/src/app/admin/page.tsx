@@ -182,7 +182,7 @@ export default function AdminPage() {
             {IS_P1 && (
               <div className="rounded-lg bg-background p-4 text-sm leading-relaxed text-secondary-fg">
                 <h2 className="mb-2 font-semibold">Reflector criteria</h2>
-                <p>Use crypto_price or forex. The timestamp in the question must be UTC. Choose a five-minute observation boundary.</p>
+                <p>Use crypto_price or forex with a five-minute UTC observation. For tokenized_stock, use NVDAX/USD at the close of a UTC hour and lock trading before or at the start of that hour.</p>
                 <p className="my-2 font-mono text-xs">Will BTC/USD be at or above $45000 at {utc || "YYYY-MM-DD HH:MM:SS"} UTC?</p>
                 {Number.isFinite(lock) && <p>Trading closes {dateTime(new Date(lock * 1000))}.</p>}
                 <p className="mt-2">Check the exact JSON with the keeper before signing. This form checks the reference format only. It cannot publish or verify a new file.</p>
