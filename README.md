@@ -12,7 +12,9 @@ Prediction markets on Stellar with reproducible settlement, transparent trading,
 [![Tests](https://img.shields.io/badge/tests-126%20passed-238636)](#verification)
 [![Contract](https://img.shields.io/badge/Soroban-Rust-101114)](#deployed-contracts)
 
-**[Live app](https://orakel-one.vercel.app/) · [Trade a market](https://orakel-one.vercel.app/market/6) · [Get test VUSD](https://orakel-one.vercel.app/faucet) · [Demo video](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026)**
+**[Live app](https://orakel-one.vercel.app/) · [Trade a market](https://orakel-one.vercel.app/market/6) · [Get test VUSD](https://orakel-one.vercel.app/faucet)**
+
+**[Launch video · 59 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [Full demo · 2 minutes 21 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4)**
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
 
