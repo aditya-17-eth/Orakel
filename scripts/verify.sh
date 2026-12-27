@@ -18,7 +18,7 @@ npm test --prefix "$repo_dir/bots/liquidator"
 
 echo "Checking Soroban contract"
 cargo fmt --manifest-path \
-  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market/Cargo.toml" \
+  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market-hardened/Cargo.toml" \
   -- --check
 cargo fmt --manifest-path \
   "$repo_dir/contracts/orakel-contracts/contracts/prediction-deployer/Cargo.toml" \
@@ -30,7 +30,7 @@ cargo fmt --manifest-path \
   "$repo_dir/contracts/orakel-contracts/contracts/leverage-deployer/Cargo.toml" \
   -- --check
 cargo test --manifest-path \
-  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market/Cargo.toml" \
+  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market-hardened/Cargo.toml" \
   --lib --locked
 cargo test --manifest-path \
   "$repo_dir/contracts/orakel-contracts/contracts/prediction-deployer/Cargo.toml" \
@@ -42,7 +42,7 @@ cargo test --manifest-path \
   "$repo_dir/contracts/orakel-contracts/contracts/leverage-deployer/Cargo.toml" \
   --lib --locked
 cargo build --manifest-path \
-  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market/Cargo.toml" \
+  "$repo_dir/contracts/orakel-contracts/contracts/prediction-market-hardened/Cargo.toml" \
   --target wasm32v1-none --release --locked
 cargo build --manifest-path \
   "$repo_dir/contracts/orakel-contracts/contracts/prediction-deployer/Cargo.toml" \

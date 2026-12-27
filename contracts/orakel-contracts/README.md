@@ -1,8 +1,10 @@
 # Orakel Soroban contracts
 
-This directory contains three independently deployable contracts:
+The P1 deployment uses the frozen sources in `contracts/prediction-market`.
+Build and test the development contracts separately:
 
-- `contracts/prediction-market` — the core binary prediction market.
+- `contracts/prediction-market-hardened` — the development version of the binary prediction market.
+- `contracts/prediction-deployer` — an admin-bound prediction market factory.
 - `contracts/leverage-pool` — an isolated LP-funded leverage vault that
   custodies positions in the prediction-market contract.
 - `contracts/leverage-deployer` — an admin-bound factory that atomically
@@ -26,8 +28,8 @@ State machine: `Open → (trading locked by time) → Proposed → [Disputed] �
 ## Build & test
 
 ```bash
-cd contracts/prediction-market
-cargo test                       # 14 unit tests
+cd contracts/prediction-market-hardened
+cargo test
 stellar contract build           # produces the wasm
 ```
 
@@ -77,12 +79,13 @@ stellar contract invoke --id <ID> --source admin --network testnet -- create_mar
   --bond 10000000000 --initial_liquidity 10000000000
 ```
 
-Operational rule of thumb: `bond ≥ initial_liquidity`.
+The hardened contract requires `bond ≥ initial_liquidity`.
 
 ## Bot integration
 
 - **Keeper (AI Result Agent):** after `resolve_time`, parse the official result
-  from the named source, call `propose`. Publish the raw source snapshot + parse.
+  from the named source and call `propose` with the SHA-256 digest of the evidence file.
+  Publish the raw source snapshot and parse.
 - **Watcher (separate key, separate data source):** poll `propose` events; if its
   own parse disagrees, call `dispute` immediately. This is your only automated
   defense against H-3 — do not skip it.
@@ -98,6 +101,6 @@ Key read entrypoints for the indexer/frontend: `get_market`, `yes_price_bps`,
 
 ## Files
 
-- `contracts/prediction-market/src/lib.rs` — the contract
-- `contracts/prediction-market/src/test.rs` — 14 tests (lifecycle, dispute, caps, locks, pause, AMM invariants)
+- `contracts/prediction-market-hardened/src/lib.rs` — the contract
+- `contracts/prediction-market-hardened/src/test.rs` — lifecycle, dispute, caps, locks, pause and AMM tests
 - [`../../HARDENING.md`](../../HARDENING.md) — current hardening status and deferred risks

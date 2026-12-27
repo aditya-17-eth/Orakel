@@ -3,7 +3,7 @@
 use super::*;
 use orakel_prediction_market::{OrakelMarket, OrakelMarketClient, Outcome};
 use soroban_sdk::testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke};
-use soroban_sdk::{token::StellarAssetClient, Address, Env, IntoVal, String, Symbol};
+use soroban_sdk::{token::StellarAssetClient, Address, BytesN, Env, IntoVal, String, Symbol};
 
 const UNIT: i128 = 10_000_000;
 const MARKET_SEED: i128 = 10_000 * UNIT;
@@ -115,7 +115,9 @@ fn resolve(s: &Setup, outcome: Outcome) {
     s.env.ledger().with_mut(|l| l.timestamp = 20_001);
     let proposer = Address::generate(&s.env);
     s.token_admin.mint(&proposer, &MARKET_BOND);
-    s.market.propose(&s.market_id, &proposer, &outcome);
+    let evidence = BytesN::from_array(&s.env, &[1; 32]);
+    s.market
+        .propose(&s.market_id, &proposer, &outcome, &evidence);
     s.env
         .ledger()
         .with_mut(|l| l.timestamp = 20_001 + DISPUTE_WINDOW);

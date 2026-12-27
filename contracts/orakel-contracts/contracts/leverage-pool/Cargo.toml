@@ -12,7 +12,7 @@ soroban-sdk = "21.7.7"
 
 [dev-dependencies]
 soroban-sdk = { version = "21.7.7", features = ["testutils"] }
-orakel-prediction-market = { path = "../prediction-market" }
+orakel-prediction-market = { path = "../prediction-market-hardened" }
 
 [profile.release]
 opt-level = "z"

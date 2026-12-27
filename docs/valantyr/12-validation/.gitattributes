@@ -1,0 +1,5 @@
+# Exact committed bytes are part of the protocol, even on autocrlf checkouts.
+evidence/*.json -text
+criteria/*.json -text
+receipts/*.json -text
+runs/*.json -text

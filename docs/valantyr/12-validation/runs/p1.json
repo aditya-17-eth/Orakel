@@ -1,0 +1,459 @@
+{
+  "network": "testnet",
+  "run": "p1",
+  "mode": "rehearsal",
+  "accounts": {
+    "issuer": "GB4KN7LR53YXXW63UNEXDJW4752LVTEZHIUWZYLTHFYQW5A4TZWR2DJZ",
+    "admin": "GDLEMOXSQFXCXVJMW7RSKFVH4V3JVGUHTTLTUQENAWDY6PBHC4LPYQU5",
+    "trader": "GBDDGSA55OJDNAUU4XMRZF7PN2BIMEZIKKLMZB75UJA54X3ARO5CWEUK",
+    "keeper": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+    "watcher": "GC62JWKEPSTQREJOXFXBOPHNNHXH5ML2UCE7S2NNKM27OR4NW4IW6BXL",
+    "arbiter": "GDYGBFJXS6HMR3AKEN6AGPXSWPCBUX6N3J6OGHRLP2WREUW6WQM3NYEV",
+    "second": "GDJ5MDOXHNHLAKNOYLASJ4OZWYBBYIZGYMPUQ6QIXQW67HT6T4ZCLK5I",
+    "third": "GBEM53OVI563T33BQIC46WK34G6J3GGKDW24AX3K2XW4Z7AJE4NW2KXA"
+  },
+  "settlementVersion": "p1",
+  "asset": "VUSD",
+  "tx": {
+    "provision": {
+      "hash": "49dcc3544fb6252020d45b0308297d189b8730ceec3fe057203e4c1d383eecb8",
+      "ledger": 6388849,
+      "closedAt": "2026-12-22T19:31:42.000Z",
+      "chargedStroops": "500"
+    },
+    "trustlines": {
+      "hash": "46ed1e1ea011a27a1ae58b0b6c8a04e7dcb81468c9a63573d2244f84e3c35e16",
+      "ledger": 6388850,
+      "closedAt": "2026-12-22T19:31:47.000Z",
+      "chargedStroops": "400"
+    },
+    "issue": {
+      "hash": "88547a9afc65f7cb6d7be56014c13e6e652c5efe6383ac3e4c9fee45c9a84806",
+      "ledger": 6388851,
+      "closedAt": "2026-12-22T19:31:52.000Z",
+      "chargedStroops": "400"
+    },
+    "multisig": {
+      "hash": "b43bb670e7c6c4ec59df0e7fe43cde15b861ebdcf56b863acc49f65044b600fb",
+      "ledger": 6388852,
+      "closedAt": "2026-12-22T19:31:57.000Z",
+      "chargedStroops": "200"
+    },
+    "token": {
+      "hash": "967905895cd95895b9f13b3ed41ef0b17fa893e2797edf3819a41664abbca814",
+      "ledger": 6388853,
+      "closedAt": "2026-12-22T19:32:02.000Z",
+      "chargedStroops": "224433",
+      "stats": {
+        "instructions": 174238,
+        "readBytes": 0,
+        "writeBytes": 476,
+        "readOnlyKeys": 0,
+        "writeKeys": 1,
+        "minResourceFee": "262369"
+      }
+    },
+    "upload": {
+      "hash": "836e4c315fb1597b6eff6d83267fa1fa147d9e5eec74ee1c2c29d84aefe0ac8c",
+      "ledger": 6388854,
+      "closedAt": "2026-12-22T19:32:07.000Z",
+      "chargedStroops": "148904673",
+      "stats": {
+        "instructions": 39136557,
+        "readBytes": 0,
+        "writeBytes": 45340,
+        "readOnlyKeys": 0,
+        "writeKeys": 1,
+        "minResourceFee": "171234446"
+      }
+    },
+    "deploy": {
+      "hash": "1fa3ed60a3523ef0ef1a9e24913123b74b542deed1f356c382e4367675c89605",
+      "ledger": 6388855,
+      "closedAt": "2026-12-22T19:32:12.000Z",
+      "chargedStroops": "52805",
+      "stats": {
+        "instructions": 557801,
+        "readBytes": 0,
+        "writeBytes": 104,
+        "readOnlyKeys": 1,
+        "writeKeys": 1,
+        "minResourceFee": "64930"
+      }
+    },
+    "storage": {
+      "hash": "900fcf2235622dcbdd129c6adcf6fff09c7138be08546686685d90a4f98ddd28",
+      "ledger": 6388856,
+      "closedAt": "2026-12-22T19:32:17.000Z",
+      "chargedStroops": "35735990",
+      "stats": {
+        "instructions": 0,
+        "readBytes": 0,
+        "writeBytes": 0,
+        "readOnlyKeys": 2,
+        "writeKeys": 0,
+        "minResourceFee": "41099478"
+      }
+    },
+    "initialize": {
+      "hash": "7c34cc3e134e103f1291345fb54a94ad34f62091a4ac37e6b215ed9c55d84b63",
+      "ledger": 6388857,
+      "closedAt": "2026-12-22T19:32:22.000Z",
+      "chargedStroops": "276613",
+      "stats": {
+        "instructions": 800078,
+        "readBytes": 0,
+        "writeBytes": 580,
+        "readOnlyKeys": 1,
+        "writeKeys": 1,
+        "minResourceFee": "322279"
+      }
+    },
+    "challenge-create": {
+      "hash": "16ab08eab9b65bbf302d4602d85f87c1aeb4f7934cd89a1fb7c95951f1fdb059",
+      "ledger": 6388866,
+      "closedAt": "2026-12-22T19:33:07.000Z",
+      "chargedStroops": "4942925",
+      "stats": {
+        "instructions": 1349467,
+        "readBytes": 260,
+        "writeBytes": 2048,
+        "readOnlyKeys": 3,
+        "writeKeys": 5,
+        "minResourceFee": "5686907"
+      }
+    },
+    "challenge-buy-yes": {
+      "hash": "7709ea2d5001601afacbc20b07b90eb0df26c0f9b4ef7be9c1681cbc776f3c4c",
+      "ledger": 6388867,
+      "closedAt": "2026-12-22T19:33:12.000Z",
+      "chargedStroops": "1014803",
+      "stats": {
+        "instructions": 1511830,
+        "readBytes": 116,
+        "writeBytes": 2140,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "1169957"
+      }
+    },
+    "challenge-buy-no": {
+      "hash": "133588d688639650775581311b615a764669aeeda5dc1f24a14ac0d7362b63ba",
+      "ledger": 6388869,
+      "closedAt": "2026-12-22T19:33:22.000Z",
+      "chargedStroops": "12890",
+      "stats": {
+        "instructions": 1542471,
+        "readBytes": 116,
+        "writeBytes": 2140,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "17756"
+      }
+    },
+    "honest-create": {
+      "hash": "192f7bba68fda47c4d3674bdc32092978d7eb7ef50da1bb8be3f81bd573b1dd3",
+      "ledger": 6388870,
+      "closedAt": "2026-12-22T19:33:27.000Z",
+      "chargedStroops": "4496020",
+      "stats": {
+        "instructions": 1349556,
+        "readBytes": 116,
+        "writeBytes": 2048,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "5173101"
+      }
+    },
+    "honest-buy-yes": {
+      "hash": "0ecdbe7c40baa4de367cfea831faf88aa07ce687d234bd315d65d59572a8821a",
+      "ledger": 6388871,
+      "closedAt": "2026-12-22T19:33:32.000Z",
+      "chargedStroops": "1014803",
+      "stats": {
+        "instructions": 1511830,
+        "readBytes": 116,
+        "writeBytes": 2140,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "1169957"
+      }
+    },
+    "honest-buy-no": {
+      "hash": "20ce8b4e54209d29b62a610465dd6d0f9691cb07508c18e1810cae9c4c13082c",
+      "ledger": 6388872,
+      "closedAt": "2026-12-22T19:33:37.000Z",
+      "chargedStroops": "12890",
+      "stats": {
+        "instructions": 1542471,
+        "readBytes": 116,
+        "writeBytes": 2140,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "17756"
+      }
+    },
+    "challenge-propose": {
+      "hash": "49fe0a76d50bc66ee4d6685cf352f2ed949939852187420d390ce63247c2a396",
+      "ledger": 6388962,
+      "closedAt": "2026-12-22T19:41:07.000Z",
+      "chargedStroops": "327944",
+      "stats": {
+        "instructions": 1192356,
+        "readBytes": 116,
+        "writeBytes": 1388,
+        "readOnlyKeys": 3,
+        "writeKeys": 3,
+        "minResourceFee": "380546"
+      }
+    },
+    "honest-propose": {
+      "hash": "65c8de239e193fc20db943818f429b9c519b99111ed5d24a2f71f4a424de5ee8",
+      "ledger": 6388963,
+      "closedAt": "2026-12-22T19:41:12.000Z",
+      "chargedStroops": "327945",
+      "stats": {
+        "instructions": 1192356,
+        "readBytes": 116,
+        "writeBytes": 1388,
+        "readOnlyKeys": 3,
+        "writeKeys": 3,
+        "minResourceFee": "380548"
+      }
+    },
+    "challenge-dispute": {
+      "hash": "289d53afeb42b6c92a0f5e4ee56b14658fa1e3071888283f5b8ee3dbb48a0be8",
+      "ledger": 6388965,
+      "closedAt": "2026-12-22T19:41:22.000Z",
+      "chargedStroops": "168382",
+      "stats": {
+        "instructions": 1174721,
+        "readBytes": 116,
+        "writeBytes": 1428,
+        "readOnlyKeys": 3,
+        "writeKeys": 3,
+        "minResourceFee": "197080"
+      }
+    },
+    "challenge-arbitrate": {
+      "hash": "bd0dd50de64c7f6b2ced46eb6e2442aa57819e88c01bd5c9fe4ccea213520e49",
+      "ledger": 6388967,
+      "closedAt": "2026-12-22T19:41:32.000Z",
+      "chargedStroops": "2542636",
+      "stats": {
+        "instructions": 1447070,
+        "readBytes": 116,
+        "writeBytes": 2644,
+        "readOnlyKeys": 2,
+        "writeKeys": 5,
+        "minResourceFee": "2926872"
+      }
+    },
+    "challenge-claim": {
+      "hash": "b7d11cc573dfad25093d791e6e718fe008d8eb1526450212aa26eaca6192005c",
+      "ledger": 6388968,
+      "closedAt": "2026-12-22T19:41:37.000Z",
+      "chargedStroops": "10745",
+      "stats": {
+        "instructions": 1326881,
+        "readBytes": 116,
+        "writeBytes": 1684,
+        "readOnlyKeys": 3,
+        "writeKeys": 4,
+        "minResourceFee": "15598"
+      }
+    },
+    "challenge-lp": {
+      "hash": "0d0a759f9669665761fe4f39ae3a1b2f924528258fc699b4c4369f90d60e910b",
+      "ledger": 6388969,
+      "closedAt": "2026-12-22T19:41:42.000Z",
+      "chargedStroops": "10700",
+      "stats": {
+        "instructions": 1308708,
+        "readBytes": 116,
+        "writeBytes": 1592,
+        "readOnlyKeys": 3,
+        "writeKeys": 4,
+        "minResourceFee": "15553"
+      }
+    },
+    "honest-finalize": {
+      "hash": "768cc5cf567355b984dbba528f653fee2706914184cbe718fe41574098fbbc10",
+      "ledger": 6389148,
+      "closedAt": "2026-12-22T19:56:37.000Z",
+      "chargedStroops": "2232246",
+      "stats": {
+        "instructions": 1302257,
+        "readBytes": 116,
+        "writeBytes": 1944,
+        "readOnlyKeys": 3,
+        "writeKeys": 4,
+        "minResourceFee": "2570377"
+      }
+    },
+    "honest-claim": {
+      "hash": "32cf48d68c5ed3f7e6b980f13a5644174f0df97fe111e6b690ffac25d8b81eff",
+      "ledger": 6389149,
+      "closedAt": "2026-12-22T19:56:42.000Z",
+      "chargedStroops": "10726",
+      "stats": {
+        "instructions": 1322844,
+        "readBytes": 116,
+        "writeBytes": 1644,
+        "readOnlyKeys": 3,
+        "writeKeys": 4,
+        "minResourceFee": "15579"
+      }
+    },
+    "honest-lp": {
+      "hash": "f1fbac4fd688e98a977c6365fd8e74871876920796d2109c27885358c73a9527",
+      "ledger": 6389150,
+      "closedAt": "2026-12-22T19:56:47.000Z",
+      "chargedStroops": "10682",
+      "stats": {
+        "instructions": 1304671,
+        "readBytes": 116,
+        "writeBytes": 1552,
+        "readOnlyKeys": 3,
+        "writeKeys": 4,
+        "minResourceFee": "15535"
+      }
+    }
+  },
+  "markets": {
+    "challenge": {
+      "id": 0,
+      "question": "Will BTC/USD be at or above $45000 at 2026-12-22 19:40:00 UTC?",
+      "category": "crypto_price",
+      "lock_time": 1797968380,
+      "resolve_time": 1797968400,
+      "dispute_window": 900,
+      "criteria_ref": "sha256:a7b56bee1bbf7728dfe06b74adbc0a9d2167ff16857e59fe93eb86cb0e8bccb4",
+      "yesQuote": {
+        "quoted": "388232247",
+        "minOut": "384349924"
+      },
+      "noQuote": {
+        "quoted": "198871333",
+        "minOut": "196882619"
+      },
+      "evidence_hash": "60aec9974514ff35e000e6b07bddaf29f6929a6dc112dfcec080d003a79c50d0",
+      "proposal_time": 1797968467,
+      "review": {
+        "hash": "60aec9974514ff35e000e6b07bddaf29f6929a6dc112dfcec080d003a79c50d0",
+        "integrity": true,
+        "expected": "YES",
+        "proposed": "NO",
+        "agrees": false,
+        "settled": "YES"
+      },
+      "receiptBeforeClaims": {
+        "market_id": "0",
+        "proposed_outcome": 1,
+        "final_outcome": 0,
+        "evidence_hash": "60aec9974514ff35e000e6b07bddaf29f6929a6dc112dfcec080d003a79c50d0",
+        "proposer": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+        "disputer": "GC62JWKEPSTQREJOXFXBOPHNNHXH5ML2UCE7S2NNKM27OR4NW4IW6BXL",
+        "arbiter": "GDYGBFJXS6HMR3AKEN6AGPXSWPCBUX6N3J6OGHRLP2WREUW6WQM3NYEV",
+        "proposal_time": "1797968467",
+        "resolved_at": "1797968492",
+        "resolution_ledger": 6388967,
+        "initial_pool_payout": "9908767753",
+        "bond": "100000000"
+      },
+      "claimRaw": "388232247",
+      "lpRaw": "9908766762",
+      "receiptAfterClaims": {
+        "market_id": "0",
+        "proposed_outcome": 1,
+        "final_outcome": 0,
+        "evidence_hash": "60aec9974514ff35e000e6b07bddaf29f6929a6dc112dfcec080d003a79c50d0",
+        "proposer": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+        "disputer": "GC62JWKEPSTQREJOXFXBOPHNNHXH5ML2UCE7S2NNKM27OR4NW4IW6BXL",
+        "arbiter": "GDYGBFJXS6HMR3AKEN6AGPXSWPCBUX6N3J6OGHRLP2WREUW6WQM3NYEV",
+        "proposal_time": "1797968467",
+        "resolved_at": "1797968492",
+        "resolution_ledger": 6388967,
+        "initial_pool_payout": "9908767753",
+        "bond": "100000000"
+      },
+      "remainingRaw": "991"
+    },
+    "honest": {
+      "id": 1,
+      "question": "Will BTC/USD be at or above $45200 at 2026-12-22 19:40:00 UTC?",
+      "category": "crypto_price",
+      "lock_time": 1797968380,
+      "resolve_time": 1797968400,
+      "dispute_window": 900,
+      "criteria_ref": "sha256:571f3c745858a97798c7254e69438651767a061b64cc2e3f7ee4099957cc8503",
+      "yesQuote": {
+        "quoted": "388232247",
+        "minOut": "384349924"
+      },
+      "noQuote": {
+        "quoted": "198871333",
+        "minOut": "196882619"
+      },
+      "evidence_hash": "f3bf54d733d4049d532d3a755634d0f885711268d415a936ee00817885699ff8",
+      "proposal_time": 1797968472,
+      "review": {
+        "hash": "f3bf54d733d4049d532d3a755634d0f885711268d415a936ee00817885699ff8",
+        "integrity": true,
+        "expected": "YES",
+        "proposed": "YES",
+        "agrees": true,
+        "settled": "YES"
+      },
+      "receiptBeforeClaims": {
+        "market_id": "1",
+        "proposed_outcome": 0,
+        "final_outcome": 0,
+        "evidence_hash": "f3bf54d733d4049d532d3a755634d0f885711268d415a936ee00817885699ff8",
+        "proposer": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+        "disputer": null,
+        "arbiter": null,
+        "proposal_time": "1797968472",
+        "resolved_at": "1797969397",
+        "resolution_ledger": 6389148,
+        "initial_pool_payout": "9908767753",
+        "bond": "100000000"
+      },
+      "claimRaw": "388232247",
+      "lpRaw": "9908766762",
+      "receiptAfterClaims": {
+        "market_id": "1",
+        "proposed_outcome": 0,
+        "final_outcome": 0,
+        "evidence_hash": "f3bf54d733d4049d532d3a755634d0f885711268d415a936ee00817885699ff8",
+        "proposer": "GBTE7657HOSZQES6B54EHBCU77E7CFZPDBR2ZMJK6VQEWUJS3AWVYSXE",
+        "disputer": null,
+        "arbiter": null,
+        "proposal_time": "1797968472",
+        "resolved_at": "1797969397",
+        "resolution_ledger": 6389148,
+        "initial_pool_payout": "9908767753",
+        "bond": "100000000"
+      },
+      "remainingRaw": "991"
+    }
+  },
+  "protocol": 30,
+  "wasmHash": "9d7afc4f0f7546c5756f735839b92e0d37b69775a47e72017be6315186f6426a",
+  "token": "CBORQKUZVGXANCLIIY23H2GXGO6ZFEHAEGQ7M3MJLB52LJLNKUAM2OZX",
+  "arbiterThresholds": [
+    1,
+    2,
+    2,
+    2
+  ],
+  "contract": "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+  "feed": {
+    "network": "testnet",
+    "contract": "CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT",
+    "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "resolution": 300,
+    "decimals": 14,
+    "retention": 86400
+  }
+}

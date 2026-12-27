@@ -8,6 +8,9 @@ import { FreighterModule } from "@creit.tech/stellar-wallets-kit/modules/freight
 import { xBullModule } from "@creit.tech/stellar-wallets-kit/modules/xbull";
 import { AlbedoModule } from "@creit.tech/stellar-wallets-kit/modules/albedo";
 import { config } from "./stellar";
+import { labelVarial } from "./wallet-session";
+
+export { KitEventType } from "@creit.tech/stellar-wallets-kit";
 
 const NETWORK =
   config.networkPassphrase === Networks.PUBLIC
@@ -33,7 +36,7 @@ export function ensureKit(): typeof StellarWalletsKit {
       selectedWalletId:
         localStorage.getItem(SELECTED_WALLET_KEY) ?? undefined,
       modules: [
-        new FreighterModule(),
+        labelVarial(new FreighterModule()),
         new xBullModule(),
         new AlbedoModule(),
       ],

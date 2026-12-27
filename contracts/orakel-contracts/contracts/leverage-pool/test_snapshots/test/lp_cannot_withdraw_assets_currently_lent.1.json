@@ -987,6 +987,12 @@
                     },
                     {
                       "key": {
+                        "symbol": "evidence_hash"
+                      },
+                      "val": "void"
+                    },
+                    {
+                      "key": {
                         "symbol": "id"
                       },
                       "val": {
@@ -3924,6 +3930,12 @@
                 {
                   "key": {
                     "symbol": "disputer"
+                  },
+                  "val": "void"
+                },
+                {
+                  "key": {
+                    "symbol": "evidence_hash"
                   },
                   "val": "void"
                 },

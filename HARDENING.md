@@ -9,7 +9,7 @@ funds.
 - Wallet integration is loaded client-side so browser storage is never touched
   during Next.js server rendering.
 - Contract-bound decimal inputs are converted with exact integer arithmetic.
-- Buy execution uses an authoritative contract simulation and enforces 1.5%
+- Buy and sell execution use an authoritative contract simulation and enforce 1%
   slippage protection.
 - An isolated leverage-pool contract provides custodied leveraged positions,
   LP funding, collateral, executable-value liquidation, resolved settlement,

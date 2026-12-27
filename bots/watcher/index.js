@@ -4,9 +4,7 @@
 //
 // One job, its own key (WATCHER_SECRET), a 30s loop, a 10-min Telegram
 // heartbeat, alert dedup. The re-derivation uses the SAME shared Reflector read
-// + parse the keeper uses (bots/shared/{reflector,parse}.js), sampling the
-// market's resolve_time floored to the 300s grid — so an honest proposal yields
-// the identical outcome and can NEVER trigger a false dispute.
+// + parse the keeper uses. V1 requires a hash-matched exact-time rule.
 //
 // CoinGecko is a second, independent opinion used ONLY to page a human on oracle
 // divergence; it never drives a dispute (Reflector is the on-chain source in
@@ -16,9 +14,13 @@
 import {
   simulate, invoke, InvokeError, sendTelegram, loadKeypair,
   getDecimals, getSupportedAssets, priceAt, roundToBoundary, parseMarket, Outcome,
+  oracleForCategory, configuredOracles,
 } from '../shared/index.js';
 import { u64, addr } from '../shared/scval.js';
-import { CONTRACT_ID, WATCHER_DIVERGENCE_BPS } from '../shared/config.js';
+import { inspectEvidence } from '../shared/evidence-files.js';
+import { feedFor } from '../shared/reflector.js';
+import { finalizable, shouldChallenge, verifyAbi, evaluatePrice, validateRules } from '../shared/settlement.js';
+import { checkDeployment, deployment, CONTRACT_ID, WATCHER_DIVERGENCE_BPS } from '../shared/config.js';
 import { historicalUsd } from './coingecko.js';
 
 const LOOP_MS = 30_000;
@@ -32,7 +34,8 @@ const OUTCOME_NAME = { [Outcome.YES]: 'YES', [Outcome.NO]: 'NO', [Outcome.VOID]:
 const CMP_TEXT = { gte: '>=', gt: '>', lte: '<=', lt: '<' };
 
 let watcher;
-let supportedAssets = new Set();
+// Supported `Other(...)` asset symbols, keyed by Reflector oracle contract.
+let supportedByOracle = new Map();
 let lastHeartbeat = 0;
 
 // Per-market alert dedup (alert once per distinct reason; heartbeat proves liveness).
@@ -56,15 +59,22 @@ function nowSeconds() {
 /** @returns {boolean} whether this market counted as an in-window proposal. */
 async function processMarket(id, m) {
   if (m.state !== MARKET_STATE_PROPOSED) return false;
-  const windowClose = Number(m.proposal_time) + Number(m.dispute_window);
-  if (nowSeconds() >= windowClose) return false;   // window closed — can't dispute
+  verifyAbi(m, deployment.abi);
+  if (finalizable(m, nowSeconds())) return false; // challenge window closed
   if (disputed.has(id)) return true;               // never dispute twice
+
+  const oracle = oracleForCategory(m.category);
+  if (!oracle) {
+    await alertOnce(id, `no-oracle:${m.category}`, `⚠️ watcher: cannot re-derive market ${id} — no oracle configured for category ${m.category}`);
+    return true;
+  }
 
   const parsed = parseMarket(m);
   if (!parsed.confident) {
     await alertOnce(id, 'unparseable', `⚠️ watcher: cannot re-derive market ${id} — ${parsed.reason}`);
     return true;
   }
+  const supportedAssets = supportedByOracle.get(oracle) ?? new Set();
   if (!supportedAssets.has(parsed.asset)) {
     await alertOnce(id, `unsupported:${parsed.asset}`, `⚠️ watcher: cannot re-derive market ${id} — asset ${parsed.asset} not tracked by Reflector`);
     return true;
@@ -72,11 +82,13 @@ async function processMarket(id, m) {
 
   const resolveTs = Number(m.resolve_time);
   const cache = memo.get(id) ?? {};
+  const feed = deployment.abi === 'v1' ? await feedFor(oracle) : null;
+  if (feed) validateRules(m, feed);
 
   // Reflector read (memoized; drives the dispute decision).
   let priceData = cache.reflector;
   if (!priceData) {
-    priceData = await priceAt(parsed.asset, resolveTs);
+    priceData = await priceAt(parsed.asset, resolveTs, oracle, feed?.resolution);
     if (priceData) { cache.reflector = priceData; memo.set(id, cache); }
   }
   if (!priceData) {
@@ -86,6 +98,19 @@ async function processMarket(id, m) {
   const decimals = priceData.decimals;
   const reflectorUsd = Number(priceData.price) / 10 ** decimals;
 
+  // File availability must never delay the independent price decision.
+  if (feed && !cache.checkedFile) {
+    try {
+      await inspectEvidence(m, feed, priceData);
+      cache.checkedFile = true;
+    } catch (err) {
+      if (!cache.fileAlert) {
+        cache.fileAlert = true;
+        void sendTelegram('Watcher: evidence unavailable or inconsistent for market ' +
+          id + ' (' + (err.code ?? err.message) + '). Checking the oracle independently.');
+      }
+    }
+  }
   // CoinGecko cross-check (memoized; ALERT-ONLY, never disputes).
   let cg = cache.coingecko;
   if (cg === undefined) {
@@ -101,9 +126,9 @@ async function processMarket(id, m) {
   }
 
   // Decision — Reflector only.
-  const myOutcome = parsed.decide(priceData.price, decimals);
+  const myOutcome = feed ? evaluatePrice(m, feed, priceData) : parsed.decide(priceData.price, decimals);
   const proposed = Number(m.proposed_outcome);
-  if (myOutcome === proposed) return true; // honest proposal — stay silent
+  if (!shouldChallenge(m, myOutcome, watcher.publicKey(), nowSeconds())) return true;
 
   // Mismatch -> dispute (posts a bond equal to the proposer's).
   try {
@@ -164,13 +189,21 @@ async function loop() {
 }
 
 async function main() {
+  checkDeployment();
   watcher = loadKeypair('WATCHER_SECRET');
-  const decimals = await getDecimals();
-  supportedAssets = await getSupportedAssets();
+  // Load each configured oracle's tracked assets + decimals once at startup.
+  const oracles = configuredOracles();
+  supportedByOracle = new Map(
+    await Promise.all(oracles.map(async (c) => {
+      await getDecimals(c);
+      return [c, await getSupportedAssets(c)];
+    })),
+  );
+  const totalAssets = [...supportedByOracle.values()].reduce((n, s) => n + s.size, 0);
   lastHeartbeat = Date.now();
   await sendTelegram(
     `🛡️ watcher started as ${watcher.publicKey()}\n` +
-    `oracle decimals=${decimals}, ${supportedAssets.size} assets tracked, divergence alert ≥ ${(WATCHER_DIVERGENCE_BPS / 100).toFixed(2)}%`,
+    `${oracles.length} oracle(s), ${totalAssets} assets tracked, divergence alert ≥ ${(WATCHER_DIVERGENCE_BPS / 100).toFixed(2)}%`,
   );
   await loop();
 }

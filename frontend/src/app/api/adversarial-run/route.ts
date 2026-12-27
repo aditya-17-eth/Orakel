@@ -9,5 +9,6 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const limited = await enforceRateLimit(req, "adversarial-run", 60);
   if (limited) return limited;
-  return NextResponse.json(loadAdversarialRun());
+  const run = loadAdversarialRun();
+  return run ? NextResponse.json(run) : NextResponse.json({ error: "Historical example unavailable" }, { status: 404 });
 }

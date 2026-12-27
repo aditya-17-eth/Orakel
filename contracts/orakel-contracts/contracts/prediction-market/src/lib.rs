@@ -19,7 +19,7 @@
 //!
 //! SECURITY INVARIANTS (see SECURITY_REVIEW.md for the full threat model)
 //! I1. token_balance(contract) >= trading_collateral + bonds_held + fees_accrued
-//! I2. yes_outstanding == no_outstanding at all times (complete-set minting only)
+//! I2. yes_outstanding == no_outstanding until settlement (complete-set minting only)
 //! I3. yes_reserve * no_reserve never decreases on a trade (rounding favors pool)
 //! I4. No state transition can be skipped: Open -> (lock by time) ->
 //!     Proposed -> [Disputed] -> Resolved. Claims only in Resolved.
@@ -31,7 +31,7 @@
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, token,
-    Address, Env, String, Symbol,
+    Address, Bytes, BytesN, Env, String, Symbol,
 };
 
 // ---------------------------------------------------------------------------
@@ -41,12 +41,6 @@ use soroban_sdk::{
 const BPS_DENOM: i128 = 10_000;
 /// Hard cap on combined fees (5%) — admin can never set abusive fees.
 const MAX_TOTAL_FEE_BPS: u32 = 500;
-/// Governance delay before a newly nominated arbiter can take control.
-const ARBITER_TIMELOCK: u64 = 48 * 60 * 60;
-const MIN_QUESTION_BYTES: u32 = 10;
-const MAX_QUESTION_BYTES: u32 = 280;
-const MIN_CID_BYTES: usize = 46;
-const MAX_CID_BYTES: usize = 96;
 /// Minimum liquidity permanently locked in a pool on creation, so reserves
 /// can never be fully drained and division by ~zero cannot occur.
 const MIN_LOCKED_LIQUIDITY: i128 = 1_000; // 0.0001 USDC at 7 decimals
@@ -54,10 +48,10 @@ const MIN_LOCKED_LIQUIDITY: i128 = 1_000; // 0.0001 USDC at 7 decimals
 /// proposals finalize before anyone could realistically dispute.
 const MIN_DISPUTE_WINDOW: u64 = 15 * 60; // 15 min (use >= 2h in production)
 /// Storage TTL management (ledgers). ~17,280 ledgers/day at 5s.
-const INSTANCE_TTL_THRESHOLD: u32 = 17_280 * 30;
-const INSTANCE_TTL_EXTEND: u32 = 17_280 * 365;
-const PERSISTENT_TTL_THRESHOLD: u32 = 17_280 * 30;
-const PERSISTENT_TTL_EXTEND: u32 = 17_280 * 365;
+const INSTANCE_TTL_THRESHOLD: u32 = 17_280 * 7;
+const INSTANCE_TTL_EXTEND: u32 = 17_280 * 30;
+const PERSISTENT_TTL_THRESHOLD: u32 = 17_280 * 14;
+const PERSISTENT_TTL_EXTEND: u32 = 17_280 * 60;
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -95,13 +89,8 @@ pub enum Error {
     Overflow = 26,
     SelfDispute = 27,
     InvalidOutcome = 28,
-    InvalidQuestion = 29,
-    InvalidCategory = 30,
-    InvalidCriteria = 31,
-    DuplicateMarket = 32,
-    BondBelowLiquidity = 33,
-    ArbiterChangeNotReady = 34,
-    NoPendingArbiter = 35,
+    InvalidEvidence = 29,
+    InvariantViolation = 30,
 }
 
 // ---------------------------------------------------------------------------
@@ -159,19 +148,43 @@ pub struct Market {
     pub total_lp_shares: i128,
     /// Collateral owed to LPs from trading fees.
     pub lp_fees_accrued: i128,
-    /// Total collateral locked backing outstanding complete sets.
+    /// Complete-set backing until resolution. Afterwards this is the remaining
+    /// redemption balance, including LP fees, locked liquidity and rounding dust.
     pub collateral_locked: i128,
     // ---- Resolution ----
     pub proposer: Option<Address>,
     /// Encoded Outcome (0=Yes,1=No,2=Void); None until proposed.
     /// Stored as u32 because Option<enum> lacks infallible ScVal conversion.
     pub proposed_outcome: Option<u32>,
+    /// SHA-256 of the exact evidence file bytes. Retained even after an overturn.
+    /// SDK 21 needs an infallible ScVal conversion for optional fields.
+    /// The typed propose argument enforces the 32-byte length on the sole write.
+    pub evidence_hash: Option<Bytes>,
     pub proposal_time: u64,
     pub disputer: Option<Address>,
     /// Encoded final Outcome; None until Resolved.
     pub outcome: Option<u32>,
-    /// Pool payout per LP-share numerator, fixed at resolution.
+    /// Remaining pool payout for unclaimed LP shares, including locked dust.
     pub pool_payout_total: i128,
+}
+
+/// A write-once snapshot of the transition to Resolved. Times are UNIX seconds.
+/// Unlike Market, this value does not change when LPs redeem or admin rotates keys.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResolutionReceipt {
+    pub market_id: u64,
+    pub proposed_outcome: u32,
+    pub final_outcome: u32,
+    pub evidence_hash: BytesN<32>,
+    pub proposer: Address,
+    pub disputer: Option<Address>,
+    pub arbiter: Option<Address>,
+    pub proposal_time: u64,
+    pub resolved_at: u64,
+    pub resolution_ledger: u32,
+    pub initial_pool_payout: i128,
+    pub bond: i128,
 }
 
 #[contracttype]
@@ -192,8 +205,6 @@ pub enum DataKey {
     /// Address and calls require_auth() on it; the M-of-N logic lives in
     /// Stellar's native signer weights.
     Arbiter,
-    PendingArbiter,
-    PendingArbiterEta,
     /// SEP-41 collateral token (USDC SAC).
     Token,
     Paused,
@@ -203,9 +214,9 @@ pub enum DataKey {
     MarketCount,
     ProtocolFees,
     Market(u64),
-    MarketQuestion(String),
     Position(u64, Address),
     LpShares(u64, Address),
+    Receipt(u64),
 }
 
 // ---------------------------------------------------------------------------
@@ -230,14 +241,8 @@ impl OrakelMarket {
         lp_fee_bps: u32,
         min_bond: i128,
     ) {
-        // Prevent a third party from front-running a separately deployed
-        // contract instance and installing an admin address they do not own.
-        admin.require_auth();
         if env.storage().instance().has(&DataKey::Admin) {
             panic_with_error!(&env, Error::AlreadyInitialized);
-        }
-        if admin == arbiter {
-            panic_with_error!(&env, Error::NotAuthorized);
         }
         if protocol_fee_bps + lp_fee_bps > MAX_TOTAL_FEE_BPS {
             panic_with_error!(&env, Error::FeeTooHigh);
@@ -262,79 +267,19 @@ impl OrakelMarket {
     pub fn set_paused(env: Env, paused: bool) {
         require_admin(&env);
         env.storage().instance().set(&DataKey::Paused, &paused);
-        env.events().publish((symbol_short!("paused"),), paused);
+        env.events()
+            .publish((symbol_short!("paused"),), paused);
     }
 
-    /// Schedule an arbiter rotation. The delay gives users and operators time
-    /// to inspect the new Stellar multisig account before it gains authority.
+    /// Rotate the arbiter (e.g. new multisig account). Admin-gated.
+    /// NOTE (accepted risk, see review M-2): no timelock in hackathon scope.
     pub fn set_arbiter(env: Env, new_arbiter: Address) {
         require_admin(&env);
-        let current: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Arbiter)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NotInitialized));
-        if new_arbiter == current {
-            panic_with_error!(&env, Error::InvalidAmount);
-        }
-        let eta = env
-            .ledger()
-            .timestamp()
-            .checked_add(ARBITER_TIMELOCK)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::Overflow));
-        let s = env.storage().instance();
-        s.set(&DataKey::PendingArbiter, &new_arbiter);
-        s.set(&DataKey::PendingArbiterEta, &eta);
-        env.events()
-            .publish((symbol_short!("arb_sched"), new_arbiter), eta);
-    }
-
-    /// Execute a previously scheduled arbiter rotation after the timelock.
-    pub fn execute_arbiter(env: Env) {
-        require_admin(&env);
-        let s = env.storage().instance();
-        let new_arbiter: Address = s
-            .get(&DataKey::PendingArbiter)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NoPendingArbiter));
-        let eta: u64 = s
-            .get(&DataKey::PendingArbiterEta)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NoPendingArbiter));
-        if env.ledger().timestamp() < eta {
-            panic_with_error!(&env, Error::ArbiterChangeNotReady);
-        }
         env.storage()
             .instance()
             .set(&DataKey::Arbiter, &new_arbiter);
-        s.remove(&DataKey::PendingArbiter);
-        s.remove(&DataKey::PendingArbiterEta);
         env.events()
             .publish((symbol_short!("arbiter"),), new_arbiter);
-    }
-
-    pub fn cancel_arbiter(env: Env) {
-        require_admin(&env);
-        let s = env.storage().instance();
-        if !s.has(&DataKey::PendingArbiter) {
-            panic_with_error!(&env, Error::NoPendingArbiter);
-        }
-        s.remove(&DataKey::PendingArbiter);
-        s.remove(&DataKey::PendingArbiterEta);
-        env.events().publish((symbol_short!("arb_can"),), ());
-    }
-
-    pub fn get_pending_arbiter(env: Env) -> (Option<Address>, u64) {
-        let s = env.storage().instance();
-        (
-            s.get(&DataKey::PendingArbiter),
-            s.get(&DataKey::PendingArbiterEta).unwrap_or(0),
-        )
-    }
-
-    pub fn get_arbiter(env: Env) -> Address {
-        env.storage()
-            .instance()
-            .get(&DataKey::Arbiter)
-            .unwrap_or_else(|| panic_with_error!(&env, Error::NotInitialized))
     }
 
     pub fn set_fees(env: Env, protocol_fee_bps: u32, lp_fee_bps: u32) {
@@ -356,7 +301,8 @@ impl OrakelMarket {
         }
         s.set(&DataKey::ProtocolFees, &0i128);
         token_client(&env).transfer(&env.current_contract_address(), &to, &amount);
-        env.events().publish((symbol_short!("feeswd"),), amount);
+        env.events()
+            .publish((symbol_short!("feeswd"),), amount);
         amount
     }
 
@@ -386,14 +332,6 @@ impl OrakelMarket {
         require_admin(&env); // admin == creator in practice; both auths checked
         creator.require_auth();
         require_not_paused(&env);
-        validate_question(&env, &question);
-        validate_category(&env, &category);
-        validate_criteria(&env, &criteria_ref);
-
-        let question_key = DataKey::MarketQuestion(question.clone());
-        if env.storage().persistent().has(&question_key) {
-            panic_with_error!(&env, Error::DuplicateMarket);
-        }
 
         let now = env.ledger().timestamp();
         if !(now < lock_time && lock_time <= resolve_time) {
@@ -402,15 +340,18 @@ impl OrakelMarket {
         if dispute_window < MIN_DISPUTE_WINDOW {
             panic_with_error!(&env, Error::InvalidTimes);
         }
-        let min_bond: i128 = env.storage().instance().get(&DataKey::MinBond).unwrap_or(0);
+        // Reject an impossible earliest deadline before taking any collateral.
+        challenge_deadline(&env, resolve_time, dispute_window);
+        let min_bond: i128 = env
+            .storage()
+            .instance()
+            .get(&DataKey::MinBond)
+            .unwrap_or(0);
         if bond < min_bond {
             panic_with_error!(&env, Error::BondTooSmall);
         }
         if initial_liquidity < 2 * MIN_LOCKED_LIQUIDITY {
             panic_with_error!(&env, Error::InsufficientLiquidity);
-        }
-        if bond < initial_liquidity {
-            panic_with_error!(&env, Error::BondBelowLiquidity);
         }
         if position_cap < 0 {
             panic_with_error!(&env, Error::InvalidAmount);
@@ -432,7 +373,7 @@ impl OrakelMarket {
         let market = Market {
             id,
             question,
-            category: category.clone(),
+            category,
             criteria_ref,
             lock_time,
             resolve_time,
@@ -447,18 +388,13 @@ impl OrakelMarket {
             collateral_locked: initial_liquidity,
             proposer: None,
             proposed_outcome: None,
+            evidence_hash: None,
             proposal_time: 0,
             disputer: None,
             outcome: None,
             pool_payout_total: 0,
         };
         save_market(&env, &market);
-        env.storage().persistent().set(&question_key, &id);
-        env.storage().persistent().extend_ttl(
-            &question_key,
-            PERSISTENT_TTL_THRESHOLD,
-            PERSISTENT_TTL_EXTEND,
-        );
 
         // Creator LP shares, minus permanently locked dust.
         let creator_lp = initial_liquidity - MIN_LOCKED_LIQUIDITY;
@@ -467,10 +403,8 @@ impl OrakelMarket {
         env.storage()
             .instance()
             .set(&DataKey::MarketCount, &(id + 1));
-        env.events().publish(
-            (symbol_short!("mkt_new"), id, category),
-            (creator, bond, initial_liquidity, lock_time, resolve_time),
-        );
+        env.events()
+            .publish((symbol_short!("mkt_new"), id), initial_liquidity);
         extend_instance(&env);
         id
     }
@@ -636,6 +570,7 @@ impl OrakelMarket {
         if shares_out <= 0 {
             panic_with_error!(&env, Error::InvalidAmount);
         }
+        require_product_preserved(&env, y, n, &m);
 
         m.collateral_locked = checked_add(&env, m.collateral_locked, invest);
         if buy_yes {
@@ -691,12 +626,11 @@ impl OrakelMarket {
         };
         let sum = checked_add(&env, checked_add(&env, a, shares_in), b);
         let four_sb = checked_mul(&env, 4, checked_mul(&env, shares_in, b));
-        let disc = checked_mul(&env, sum, sum) - four_sb;
-        if disc < 0 {
-            panic_with_error!(&env, Error::Overflow);
-        }
-        // isqrt rounds down => x rounds down => pool keeps the dust (I3).
-        let x = (sum - isqrt(disc)) / 2;
+        let disc = checked_debit(&env, checked_mul(&env, sum, sum), four_sb);
+        // The root is subtracted. Round it UP so x never exceeds the smaller
+        // root of the pricing quadratic, even for a non-square discriminant.
+        let root = ceil_sqrt(&env, disc);
+        let x = checked_debit(&env, sum, root) / 2;
         if x <= 0 || x >= b {
             // x >= b would drain the opposite reserve entirely.
             panic_with_error!(&env, Error::InsufficientLiquidity);
@@ -715,6 +649,7 @@ impl OrakelMarket {
         if m.yes_reserve < MIN_LOCKED_LIQUIDITY || m.no_reserve < MIN_LOCKED_LIQUIDITY {
             panic_with_error!(&env, Error::InsufficientLiquidity);
         }
+        require_product_preserved(&env, a, b, &m);
 
         let (proto_fee, lp_fee) = split_fees(&env, x);
         let payout = x - proto_fee - lp_fee;
@@ -722,7 +657,7 @@ impl OrakelMarket {
             panic_with_error!(&env, Error::SlippageExceeded);
         }
         accrue_fees(&env, &mut m, proto_fee, lp_fee);
-        m.collateral_locked -= x;
+        m.collateral_locked = checked_debit(&env, m.collateral_locked, x);
 
         set_position(&env, market_id, &from, &pos);
         save_market(&env, &m);
@@ -740,9 +675,15 @@ impl OrakelMarket {
     // ------------------------------------------------------------------
 
     /// Propose an outcome after `resolve_time`, escrowing the market's bond.
-    /// Anyone can propose (permissionless) — in practice Orakel's AI Result
-    /// Agent proposes first, but nothing on-chain privileges it.
-    pub fn propose(env: Env, market_id: u64, proposer: Address, outcome: Outcome) {
+    /// The proposer authorizes the outcome and its evidence commitment together.
+    /// Watchers and arbiters must verify the contents of the evidence off-chain.
+    pub fn propose(
+        env: Env,
+        market_id: u64,
+        proposer: Address,
+        outcome: Outcome,
+        evidence_hash: BytesN<32>,
+    ) {
         proposer.require_auth();
         let mut m = load_market(&env, market_id);
         if m.state != MarketState::Open {
@@ -752,18 +693,25 @@ impl OrakelMarket {
         if now < m.resolve_time {
             panic_with_error!(&env, Error::TooEarlyToPropose);
         }
+        // A proposal may land later than resolve_time. Check the actual deadline too.
+        challenge_deadline(&env, now, m.dispute_window);
+        if evidence_hash == BytesN::from_array(&env, &[0; 32]) {
+            panic_with_error!(&env, Error::InvalidEvidence);
+        }
         token_client(&env).transfer(&proposer, &env.current_contract_address(), &m.bond);
 
         m.state = MarketState::Proposed;
         m.proposer = Some(proposer.clone());
         m.proposed_outcome = Some(outcome as u32);
+        m.evidence_hash = Some(evidence_hash.clone().into());
         m.proposal_time = now;
         save_market(&env, &m);
 
-        env.events().publish(
-            (symbol_short!("propose"), market_id, proposer),
-            outcome as u32,
-        );
+        env.events()
+            .publish((symbol_short!("propose"), market_id, proposer), outcome as u32);
+        // Preserve the scalar proposal payload for deployed indexers.
+        env.events()
+            .publish((symbol_short!("evidence"), market_id), evidence_hash);
     }
 
     /// Dispute an active proposal within the dispute window, escrowing an
@@ -775,7 +723,7 @@ impl OrakelMarket {
             panic_with_error!(&env, Error::NothingProposed);
         }
         let now = env.ledger().timestamp();
-        if now >= m.proposal_time + m.dispute_window {
+        if now >= challenge_deadline(&env, m.proposal_time, m.dispute_window) {
             panic_with_error!(&env, Error::DisputeWindowClosed);
         }
         // Self-disputes burn your own bond for nothing but could stall the
@@ -801,12 +749,12 @@ impl OrakelMarket {
             panic_with_error!(&env, Error::NothingProposed);
         }
         let now = env.ledger().timestamp();
-        if now < m.proposal_time + m.dispute_window {
+        if now < challenge_deadline(&env, m.proposal_time, m.dispute_window) {
             panic_with_error!(&env, Error::DisputeWindowOpen);
         }
         let outcome = outcome_from_u32(&env, m.proposed_outcome.unwrap());
         let proposer = m.proposer.clone().unwrap();
-        resolve_market(&env, &mut m, outcome);
+        resolve_market(&env, &mut m, outcome, None);
         save_market(&env, &m);
 
         // Effects done; now interact: return the bond.
@@ -837,7 +785,7 @@ impl OrakelMarket {
         let proposed = outcome_from_u32(&env, m.proposed_outcome.unwrap());
         let bond = m.bond;
 
-        resolve_market(&env, &mut m, outcome);
+        resolve_market(&env, &mut m, outcome, Some(arbiter));
         save_market(&env, &m);
 
         let half = bond / 2;
@@ -871,12 +819,7 @@ impl OrakelMarket {
             panic_with_error!(&env, Error::NotResolved);
         }
         let pos = get_position(&env, market_id, &user);
-        let payout = payout_for(
-            &env,
-            &pos.yes,
-            &pos.no,
-            outcome_from_u32(&env, m.outcome.unwrap()),
-        );
+        let payout = payout_for(&env, &pos.yes, &pos.no, outcome_from_u32(&env, m.outcome.unwrap()));
         if payout <= 0 {
             panic_with_error!(&env, Error::NothingToClaim);
         }
@@ -891,7 +834,7 @@ impl OrakelMarket {
                 spent: pos.spent,
             },
         );
-        m.collateral_locked -= payout;
+        m.collateral_locked = checked_debit(&env, m.collateral_locked, payout);
         save_market(&env, &m);
         token_client(&env).transfer(&env.current_contract_address(), &user, &payout);
         env.events()
@@ -914,9 +857,9 @@ impl OrakelMarket {
         }
         let payout = mul_div_floor(&env, m.pool_payout_total, lp, m.total_lp_shares);
         set_lp_shares(&env, market_id, &user, 0);
-        m.pool_payout_total -= payout;
-        m.total_lp_shares -= lp;
-        m.collateral_locked -= payout;
+        m.pool_payout_total = checked_debit(&env, m.pool_payout_total, payout);
+        m.total_lp_shares = checked_debit(&env, m.total_lp_shares, lp);
+        m.collateral_locked = checked_debit(&env, m.collateral_locked, payout);
         save_market(&env, &m);
         if payout > 0 {
             token_client(&env).transfer(&env.current_contract_address(), &user, &payout);
@@ -934,6 +877,21 @@ impl OrakelMarket {
         load_market(&env, market_id)
     }
 
+    /// Returns NotResolved for an open, proposed or disputed market.
+    pub fn get_resolution_receipt(env: Env, market_id: u64) -> ResolutionReceipt {
+        let key = DataKey::Receipt(market_id);
+        let storage = env.storage().persistent();
+        let receipt = storage.get(&key).unwrap_or_else(|| {
+            // Distinguish an unknown ID from an unsettled or inconsistent market.
+            if load_market(&env, market_id).state != MarketState::Resolved {
+                panic_with_error!(&env, Error::NotResolved);
+            }
+            panic_with_error!(&env, Error::InvariantViolation)
+        });
+        storage.extend_ttl(&key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
+        receipt
+    }
+
     pub fn get_user_position(env: Env, market_id: u64, user: Address) -> Position {
         get_position(&env, market_id, &user)
     }
@@ -942,21 +900,16 @@ impl OrakelMarket {
         get_lp_shares(&env, market_id, &user)
     }
 
-    /// Signed maintenance transaction that keeps a user's position and LP
-    /// entries live. If an entry has already been archived, clients must first
-    /// submit the RestoreFootprint transaction returned by simulation.
-    pub fn bump_user_ttl(env: Env, market_id: u64, user: Address) {
-        user.require_auth();
-        load_market(&env, market_id);
-        extend_user_entries(&env, market_id, &user);
-        extend_instance(&env);
-        env.events()
-            .publish((symbol_short!("ttl_bump"), market_id, user), ());
-    }
-
     /// Current implied YES probability in bps (0..10_000).
     pub fn yes_price_bps(env: Env, market_id: u64) -> i128 {
         let m = load_market(&env, market_id);
+        if let Some(outcome) = m.outcome {
+            return match outcome_from_u32(&env, outcome) {
+                Outcome::Yes => BPS_DENOM,
+                Outcome::No => 0,
+                Outcome::Void => BPS_DENOM / 2,
+            };
+        }
         // P(yes) = no_reserve / (yes_reserve + no_reserve)
         mul_div_floor(
             &env,
@@ -978,7 +931,13 @@ impl OrakelMarket {
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-fn resolve_market(env: &Env, m: &mut Market, outcome: Outcome) {
+fn challenge_deadline(env: &Env, proposal_time: u64, dispute_window: u64) -> u64 {
+    proposal_time
+        .checked_add(dispute_window)
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidTimes))
+}
+
+fn resolve_market(env: &Env, m: &mut Market, outcome: Outcome, arbiter: Option<Address>) {
     m.state = MarketState::Resolved;
     m.outcome = Some(outcome as u32);
     // Freeze the pool's final value now so LP claims are O(1) and immune to
@@ -986,9 +945,38 @@ fn resolve_market(env: &Env, m: &mut Market, outcome: Outcome) {
     // plus all LP fees accrued.
     let pool_value = payout_for(env, &m.yes_reserve, &m.no_reserve, outcome);
     m.pool_payout_total = checked_add(env, pool_value, m.lp_fees_accrued);
+    // Buys and sells exclude LP fees from trading collateral. Transfer the
+    // unpaid fees to the redemption balance exactly once before clearing them.
+    m.collateral_locked = checked_add(env, m.collateral_locked, m.lp_fees_accrued);
     m.lp_fees_accrued = 0;
     m.yes_reserve = 0;
     m.no_reserve = 0;
+
+    // Snapshot in the same invocation as the state change and bond transfer.
+    // A later read must never use the current ledger or administrator settings.
+    let key = DataKey::Receipt(m.id);
+    let storage = env.storage().persistent();
+    if storage.has(&key) || arbiter.is_some() != m.disputer.is_some() {
+        panic_with_error!(env, Error::InvariantViolation);
+    }
+    let receipt = ResolutionReceipt {
+        market_id: m.id,
+        proposed_outcome: m.proposed_outcome.unwrap_or_else(|| panic_with_error!(env, Error::InvariantViolation)),
+        final_outcome: outcome as u32,
+        evidence_hash: m.evidence_hash.clone()
+            .and_then(|bytes| BytesN::try_from(bytes).ok())
+            .unwrap_or_else(|| panic_with_error!(env, Error::InvalidEvidence)),
+        proposer: m.proposer.clone().unwrap_or_else(|| panic_with_error!(env, Error::InvariantViolation)),
+        disputer: m.disputer.clone(),
+        arbiter,
+        proposal_time: m.proposal_time,
+        resolved_at: env.ledger().timestamp(),
+        resolution_ledger: env.ledger().sequence(),
+        initial_pool_payout: m.pool_payout_total,
+        bond: m.bond,
+    };
+    storage.set(&key, &receipt);
+    storage.extend_ttl(&key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
 }
 
 fn outcome_from_u32(env: &Env, v: u32) -> Outcome {
@@ -1005,73 +993,6 @@ fn payout_for(env: &Env, yes: &i128, no: &i128, outcome: Outcome) -> i128 {
         Outcome::Yes => *yes,
         Outcome::No => *no,
         Outcome::Void => checked_add(env, *yes, *no) / 2,
-    }
-}
-
-fn validate_question(env: &Env, question: &String) {
-    let len = question.len();
-    if !(MIN_QUESTION_BYTES..=MAX_QUESTION_BYTES).contains(&len) {
-        panic_with_error!(env, Error::InvalidQuestion);
-    }
-    let mut buffer = [0u8; MAX_QUESTION_BYTES as usize];
-    let bytes = &mut buffer[..len as usize];
-    question.copy_into_slice(bytes);
-    if bytes[0].is_ascii_whitespace() || bytes[bytes.len() - 1].is_ascii_whitespace() {
-        panic_with_error!(env, Error::InvalidQuestion);
-    }
-    for byte in bytes {
-        if *byte < 0x20 || *byte == 0x7f {
-            panic_with_error!(env, Error::InvalidQuestion);
-        }
-    }
-}
-
-fn validate_category(env: &Env, category: &Symbol) {
-    let valid = *category == symbol_short!("football")
-        || *category == symbol_short!("cricket")
-        || *category == symbol_short!("f1")
-        || *category == symbol_short!("sports")
-        || *category == symbol_short!("crypto")
-        || *category == symbol_short!("politics")
-        || *category == symbol_short!("business")
-        || *category == symbol_short!("economy")
-        || *category == symbol_short!("science")
-        || *category == symbol_short!("weather")
-        || *category == symbol_short!("general")
-        || *category == symbol_short!("other");
-    if !valid {
-        panic_with_error!(env, Error::InvalidCategory);
-    }
-}
-
-fn validate_criteria(env: &Env, criteria: &String) {
-    let len = criteria.len() as usize;
-    if len > MAX_CID_BYTES + 7 {
-        panic_with_error!(env, Error::InvalidCriteria);
-    }
-    let mut buffer = [0u8; MAX_CID_BYTES + 7];
-    let bytes = &mut buffer[..len];
-    criteria.copy_into_slice(bytes);
-    let cid = if bytes.starts_with(b"ipfs://") {
-        &bytes[7..]
-    } else {
-        &bytes[..]
-    };
-    if cid.len() < MIN_CID_BYTES || cid.len() > MAX_CID_BYTES {
-        panic_with_error!(env, Error::InvalidCriteria);
-    }
-
-    let cid_v0 = cid.len() == 46
-        && cid.starts_with(b"Qm")
-        && cid.iter().all(|byte| {
-            byte.is_ascii_alphanumeric() && !matches!(*byte, b'0' | b'O' | b'I' | b'l')
-        });
-    let cid_v1 = cid.starts_with(b"b")
-        && cid
-            .iter()
-            .all(|byte| byte.is_ascii_lowercase() || matches!(*byte, b'2'..=b'7'));
-    if !cid_v0 && !cid_v1 {
-        panic_with_error!(env, Error::InvalidCriteria);
     }
 }
 
@@ -1161,20 +1082,14 @@ fn save_market(env: &Env, m: &Market) {
 }
 
 fn get_position(env: &Env, id: u64, user: &Address) -> Position {
-    let key = DataKey::Position(id, user.clone());
-    let value = env.storage().persistent().get(&key);
-    if value.is_some() {
-        env.storage().persistent().extend_ttl(
-            &key,
-            PERSISTENT_TTL_THRESHOLD,
-            PERSISTENT_TTL_EXTEND,
-        );
-    }
-    value.unwrap_or(Position {
-        yes: 0,
-        no: 0,
-        spent: 0,
-    })
+    env.storage()
+        .persistent()
+        .get(&DataKey::Position(id, user.clone()))
+        .unwrap_or(Position {
+            yes: 0,
+            no: 0,
+            spent: 0,
+        })
 }
 
 fn set_position(env: &Env, id: u64, user: &Address, pos: &Position) {
@@ -1186,16 +1101,10 @@ fn set_position(env: &Env, id: u64, user: &Address, pos: &Position) {
 }
 
 fn get_lp_shares(env: &Env, id: u64, user: &Address) -> i128 {
-    let key = DataKey::LpShares(id, user.clone());
-    let value = env.storage().persistent().get(&key);
-    if value.is_some() {
-        env.storage().persistent().extend_ttl(
-            &key,
-            PERSISTENT_TTL_THRESHOLD,
-            PERSISTENT_TTL_EXTEND,
-        );
-    }
-    value.unwrap_or(0)
+    env.storage()
+        .persistent()
+        .get(&DataKey::LpShares(id, user.clone()))
+        .unwrap_or(0)
 }
 
 fn set_lp_shares(env: &Env, id: u64, user: &Address, amount: i128) {
@@ -1204,25 +1113,6 @@ fn set_lp_shares(env: &Env, id: u64, user: &Address, amount: i128) {
     env.storage()
         .persistent()
         .extend_ttl(&key, PERSISTENT_TTL_THRESHOLD, PERSISTENT_TTL_EXTEND);
-}
-
-fn extend_user_entries(env: &Env, id: u64, user: &Address) {
-    let position_key = DataKey::Position(id, user.clone());
-    if env.storage().persistent().has(&position_key) {
-        env.storage().persistent().extend_ttl(
-            &position_key,
-            PERSISTENT_TTL_THRESHOLD,
-            PERSISTENT_TTL_EXTEND,
-        );
-    }
-    let lp_key = DataKey::LpShares(id, user.clone());
-    if env.storage().persistent().has(&lp_key) {
-        env.storage().persistent().extend_ttl(
-            &lp_key,
-            PERSISTENT_TTL_THRESHOLD,
-            PERSISTENT_TTL_EXTEND,
-        );
-    }
 }
 
 fn extend_instance(env: &Env) {
@@ -1236,6 +1126,19 @@ fn extend_instance(env: &Env) {
 fn checked_add(env: &Env, a: i128, b: i128) -> i128 {
     a.checked_add(b)
         .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+fn checked_debit(env: &Env, balance: i128, amount: i128) -> i128 {
+    if amount < 0 || amount > balance {
+        panic_with_error!(env, Error::InvariantViolation);
+    }
+    balance - amount
+}
+
+fn require_product_preserved(env: &Env, a: i128, b: i128, after: &Market) {
+    if checked_mul(env, after.yes_reserve, after.no_reserve) < checked_mul(env, a, b) {
+        panic_with_error!(env, Error::InvariantViolation);
+    }
 }
 
 fn checked_mul(env: &Env, a: i128, b: i128) -> i128 {
@@ -1263,18 +1166,13 @@ fn mul_div_ceil(env: &Env, a: i128, b: i128, d: i128) -> i128 {
     }
 }
 
-/// Integer square root (floor) via Newton's method. Input must be >= 0.
-fn isqrt(v: i128) -> i128 {
-    if v < 2 {
-        return v;
+fn ceil_sqrt(env: &Env, v: i128) -> i128 {
+    let floor = v.isqrt();
+    if checked_mul(env, floor, floor) == v {
+        floor
+    } else {
+        checked_add(env, floor, 1)
     }
-    let mut x = v;
-    let mut y = (x + 1) / 2;
-    while y < x {
-        x = y;
-        y = (x + v / x) / 2;
-    }
-    x
 }
 
 #[cfg(test)]

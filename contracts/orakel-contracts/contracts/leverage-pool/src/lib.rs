@@ -14,7 +14,7 @@
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
     contract, contractclient, contracterror, contractimpl, contracttype, panic_with_error,
-    symbol_short, token, vec, Address, Env, IntoVal, String, Symbol, Val, Vec,
+    symbol_short, token, vec, Address, Bytes, Env, IntoVal, String, Symbol, Val, Vec,
 };
 
 const BPS_DENOM: i128 = 10_000;
@@ -92,6 +92,7 @@ pub struct MarketView {
     pub collateral_locked: i128,
     pub proposer: Option<Address>,
     pub proposed_outcome: Option<u32>,
+    pub evidence_hash: Option<Bytes>,
     pub proposal_time: u64,
     pub disputer: Option<Address>,
     pub outcome: Option<u32>,

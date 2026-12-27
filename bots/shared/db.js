@@ -11,7 +11,7 @@ export function getSupabaseAdmin() {
 export async function ensureSchema() {
   let response;
   try {
-    response = await getSupabaseAdmin().from('contract_events').select('id').limit(1);
+    response = await getSupabaseAdmin().from('contract_events').select('id,contract_id,event_id,ledger,name,tx_hash,topics,data,ledger_closed_at').limit(1).abortSignal(AbortSignal.timeout(15000));
   } catch (error) {
     throw new Error(`Cannot reach Supabase at ${config.SUPABASE_URL}: ${error.message}`);
   }
@@ -47,6 +47,6 @@ export async function insertEvents(events, contractId) {
     ledger_closed_at: event.ledgerClosedAt ?? null,
     ...eventDimensions(event),
   }));
-  const { error } = await getSupabaseAdmin().from('contract_events').upsert(rows, { onConflict: 'contract_id,event_id', ignoreDuplicates: true });
+  const { error } = await getSupabaseAdmin().from('contract_events').upsert(rows, { onConflict: 'contract_id,event_id', ignoreDuplicates: true }).abortSignal(AbortSignal.timeout(15000));
   if (error) throw new Error(`Supabase event insert failed: ${error.message}`);
 }

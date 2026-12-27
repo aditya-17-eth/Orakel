@@ -16,6 +16,11 @@ export const Outcome = Object.freeze({ YES: 0, NO: 1, VOID: 2 });
 
 const QUESTION_RE = /Will\s+([A-Z0-9]{2,10})\/USD\s+be\s+(at or above|at or below|above|below)\s+\$([\d,]+(?:\.\d+)?)/i;
 
+// Categories whose questions use the `<ASSET>/USD` grammar this parser decides.
+// Both price the asset in USD off a Reflector oracle (crypto vs fiat); which
+// oracle holds the feed is resolved separately in shared/oracle.js.
+const USD_PAIR_CATEGORIES = new Set(['crypto_price', 'forex']);
+
 /** Comparator kinds derived from the question wording. */
 const COMPARATORS = {
   'at or above': 'gte',
@@ -42,11 +47,11 @@ export function usdToRaw(usdStr, decimals) {
  * @returns {{confident:false, reason:string} | {confident:true, asset:string, comparator:string, thresholdUsd:string, decide:(rawPrice:bigint, decimals:number)=>0|1}}
  */
 export function parseMarket(market) {
-  if (market?.category !== 'crypto_price') {
-    return { confident: false, reason: `not a crypto_price market (category=${market?.category})` };
+  if (!USD_PAIR_CATEGORIES.has(market?.category)) {
+    return { confident: false, reason: `not a USD-pair market (category=${market?.category})` };
   }
   const m = QUESTION_RE.exec(market?.question ?? '');
-  if (!m) return { confident: false, reason: `question did not match the crypto_price template: "${market?.question}"` };
+  if (!m) return { confident: false, reason: `question did not match the <ASSET>/USD template: "${market?.question}"` };
 
   const asset = m[1].toUpperCase();
   const comparator = COMPARATORS[m[2].toLowerCase()];

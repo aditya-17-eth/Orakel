@@ -21,26 +21,34 @@ export function WalletConnect() {
 
   if (!ready) {
     return (
-      <div className="h-9 w-28 rounded-md bg-surface-raised animate-pulse" />
+      <div
+        aria-label="Loading wallet connection"
+        role="status"
+        className="h-9 w-20 animate-pulse rounded-lg bg-surface-raised sm:w-28"
+      />
     );
   }
 
   if (connected && address) {
     return (
       <DropdownMenu>
-        <DropdownMenuTrigger className="inline-flex items-center gap-2 rounded-md border border-[color:var(--border-strong)] bg-surface px-3.5 py-2 font-mono text-xs text-foreground transition-colors hover:border-primary/60">
+        <DropdownMenuTrigger className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[color:var(--border-strong)] bg-surface px-3 py-2 font-mono text-[11px] text-foreground transition-colors hover:border-primary/60 sm:px-3.5 sm:text-xs">
           <span className="h-1.5 w-1.5 rounded-full bg-yes" />
           {truncate(address)}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
-          <div className="px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted-fg break-all">
+          <div className="px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted-fg break-all select-all">
             {address}
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onClick={() => {
-              void navigator.clipboard.writeText(address);
-              toast.success("Address copied");
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(address);
+                toast.success("Address copied");
+              } catch {
+                toast.error("Select the address above to copy it manually.");
+              }
             }}
           >
             <Copy className="mr-2 h-3.5 w-3.5" /> Copy address
@@ -64,9 +72,16 @@ export function WalletConnect() {
         );
       }}
       disabled={connecting}
-      className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+      className="inline-flex min-h-10 items-center gap-2 rounded-md bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60 sm:px-4"
     >
-      {connecting ? "Connecting…" : "Connect wallet"}
+      {connecting ? (
+        "Connecting…"
+      ) : (
+        <>
+          <span className="sm:hidden">Connect</span>
+          <span className="hidden sm:inline">Connect wallet</span>
+        </>
+      )}
     </button>
   );
 }
