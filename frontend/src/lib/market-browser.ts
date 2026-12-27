@@ -27,3 +27,26 @@ export function matchesArchive(m: ParsedMarket, a: Settlement, contract: string)
     m.outcome === (a.settled === "YES" ? 0 : 1) &&
     m.proposedOutcome === (a.proposed === "YES" ? 0 : 1);
 }
+
+// Artwork represents categories, never a specific event or predicted outcome.
+// Unknown categories get the same neutral design treatment automatically.
+export function marketIllustration(category: string, id: number): string {
+  const normalized = category.toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  let illustration: string;
+
+  if (/\b(crypto|cryptocurrency|blockchain|bitcoin|ethereum|defi|web3)\b/.test(normalized)) {
+    illustration = id % 2 === 0 ? "crypto-chain" : "crypto-network";
+  } else if (/\b(economy|economics|finance|forex|commodity|commodities|stocks|business|markets)\b/.test(normalized)) {
+    illustration = "economy";
+  } else if (/\b(sports?|football|soccer|basketball|tennis|cricket|esports|baseball)\b/.test(normalized)) {
+    illustration = "sports";
+  } else if (/\b(science|technology|tech|space|computing|engineering|ai)\b/.test(normalized)) {
+    illustration = "technology";
+  } else if (/\b(world|politics|elections?|weather|climate|environment|geography)\b/.test(normalized)) {
+    illustration = "world";
+  } else {
+    illustration = id % 2 === 0 ? "general" : "general-alt";
+  }
+
+  return "/market-art/" + illustration + ".webp";
+}

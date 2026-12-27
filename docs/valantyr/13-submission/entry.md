@@ -14,16 +14,18 @@ Valantyr brings those questions together. An administrator lists a binary market
 
 Our test deliberately proposed NO on a BTC/USD market whose rule implied YES. A separate watcher account challenged it. Two signatures authorized the correction. The original proposal remained visible through both claims. A second, correct proposal completed the ordinary settlement path.
 
+Market 5 exercised the full trader and liquidity flow through a native Varial wallet. Seven signed operations covered a YES purchase, a NO purchase, a partial YES sale, a liquidity deposit, a partial LP withdrawal and both payout claims. The test wallet received 4.3852032 VUSD from winning shares and 3.9987324 VUSD from liquidity. The portfolio, signed profile and indexed leaderboard were verified against the live testnet account. All 126 automated tests passed. The [market 5 validation report](../12-validation/market-5.md) contains the signed transaction references and final reconciliation.
+
 ## Why this matters
 
 A trader can inspect a payout without trusting a screenshot. An operator can share a reproducible case file when a user contests a result. The first intended users are teams running objective price markets. We have demonstrated the workflow with test assets. Commercial demand and operating costs remain to be validated.
 
 ## Judge walkthrough
 
-1. Open the [local review page](review.html) and compare the two settlement paths.
-2. Start the [local web client](../../../README.md#run-the-testnet-demo). On the homepage select **Challenged** and **Verify evidence**. Expect two matching file hashes and a proposal that contradicts the price. Switch to **Uncontested** and repeat. Both decisions should settle YES.
+1. Open the [deployed Valantyr app](https://orakel-one.vercel.app/). On the homepage select **Challenged** and **Verify evidence**. Expect two matching file hashes and a proposal that contradicts the price. Switch to **Uncontested** and repeat. Both decisions settled YES.
+2. Claim 25 test VUSD from the [faucet](https://orakel-one.vercel.app/faucet) (one claim per wallet every 24 hours while funds remain), then open [market 6](https://orakel-one.vercel.app/market/6) to try trading. The BTC/USD market locks January 3, 2027 at 11:59 UTC. Its public rule was verified before creation. Review [market 5](https://orakel-one.vercel.app/market/5) for a completed trade and liquidity settlement with its timeline, criteria, evidence and indexed chart.
 3. Compare [the original proposal](https://stellar.expert/explorer/testnet/tx/49fe0a76d50bc66ee4d6685cf352f2ed949939852187420d390ce63247c2a396), [the challenge](https://stellar.expert/explorer/testnet/tx/289d53afeb42b6c92a0f5e4ee56b14658fa1e3071888283f5b8ee3dbb48a0be8), [the correction](https://stellar.expert/explorer/testnet/tx/bd0dd50de64c7f6b2ced46eb6e2442aa57819e88c01bd5c9fe4ccea213520e49) and [the trader claim](https://stellar.expert/explorer/testnet/tx/b7d11cc573dfad25093d791e6e718fe008d8eb1526450212aa26eaca6192005c). Compare [ordinary finalization](https://stellar.expert/explorer/testnet/tx/768cc5cf567355b984dbba528f653fee2706914184cbe718fe41574098fbbc10) on market 1.
-4. Run `node bots/shared/scripts/replay.js p1` to check all 15 market actions. See the [verification report](../12-validation/p1.md) for balances and retention limits.
+4. Run `node bots/shared/scripts/replay.js p1` to check all 15 archived market actions. Run `node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --settled-market-5` for the six-market site check. See the [verification report](../12-validation/p1.md) for balances and retention limits.
 
 **Stellar testnet contract** [CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT](https://stellar.expert/explorer/testnet/contract/CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT)
 
@@ -31,11 +33,12 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 Solo entry built on [Orakel at 61f7eea](https://github.com/aditya-17-eth/Orakel/commit/61f7eead857dec4b4900d64365c3851bfa033ed0). Existing components included the trading engine, bonded disputes, bots, multisig settlement and frontend. New work includes evidence binding, replay, persistent receipts, exact observation rules, AMM and LP accounting fixes, event history repairs, quote previews and the Valantyr interface.
 
-The saved transactions are from a testnet rehearsal with valueless VUSD. The operator controls all three test signers. The file check detects changed bytes. It cannot prove a price was correct, keep a watcher online or guarantee an independent ruling. No independent audit, production deployment, private trading, policy-based arbiter or cross-chain settlement is claimed.
+The saved transactions are from testnet rehearsals with valueless VUSD. The operator controls all three test arbitration signers. The deployed web app is a public testnet prototype. The file check detects changed bytes. It cannot prove a price was correct, keep a watcher online or guarantee an independent ruling. An independent audit, private trading, policy-based arbitration and cross-chain settlement remain outside this release.
 
 ## Owner review before sending
 
 - Confirm eligibility, registration and derivative-project disclosure against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
 - Use the final approved source revision and compare it against the baseline. The predecessor link alone cannot reproduce Valantyr.
-- Video work is paused. When the app is approved for recording, use transactions from a single verified run. Check the final links after publication is authorized.
-- Do not paste this review section into the public entry. No source release, media upload or application has been submitted.
+- Review the narrated demo and publish the approved video link if including it in the entry.
+- Confirm the current source revision is public and reproduces the deployed release. The public app was promoted successfully; source publication, media upload and portal submission remain pending.
+- Market 6 is open and its creation event is indexed. Keep the Windows indexer host awake and online and ensure a keeper captures the exact January 3 observation.

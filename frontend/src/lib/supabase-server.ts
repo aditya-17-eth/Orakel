@@ -1,3 +1,5 @@
+import { indexConfig } from "./index-config";
+import { IS_P1 } from "./networks";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -13,17 +15,20 @@ let cached: SupabaseClient | null | undefined;
 export function getSupabaseAdmin(): SupabaseClient | null {
   if (cached !== undefined) return cached;
 
-  // Server-only, so the unprefixed SUPABASE_URL is preferred; fall back to the
-  // NEXT_PUBLIC_ name for older env files.
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !key) {
+  const settings = indexConfig(process.env, IS_P1);
+  if (!settings) {
     cached = null;
     return null;
   }
 
-  cached = createClient(url, key, {
+  cached = createClient(settings.url, settings.key, {
+    global: {
+      fetch: (input, init) => {
+        const timeout = AbortSignal.timeout(8000);
+        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+        return fetch(input, { ...init, signal, cache: "no-store", redirect: "error" });
+      },
+    },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return cached;

@@ -1,14 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { WalletProvider } from "./WalletProvider";
 
-// Stellar Wallets Kit reads browser storage during module evaluation. Keeping
-// the provider out of the server bundle lets every route prerender safely.
-const WalletProvider = dynamic(
-  () => import("./WalletProvider").then((module) => module.WalletProvider),
-  { ssr: false },
-);
-
+// The provider renders the app immediately. Its wallet kit is imported inside
+// the client effect, so browser-only initialization cannot delay page content.
 export function ClientOnlyWalletProvider({
   children,
 }: {

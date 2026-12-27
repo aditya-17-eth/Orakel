@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { STELLAR_EXPERT_TX } from "@/lib/format";
 import { Loader2, Trophy } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import { buildClaimTx, submitSignedTx, claimablePayout } from "@/lib/contract";
@@ -28,6 +29,8 @@ export function ClaimPanel({
     useWallet();
   const [phase, setPhase] = useState<"idle" | "checking" | "signing" | "submitting">("idle");
 
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  if (confirmed) return <div className="rounded-lg border border-yes/30 bg-yes/8 p-4 text-sm" role="status"><strong className="text-yes">Payout confirmed</strong><p className="mt-2 text-muted-foreground">Your outcome shares have been redeemed.</p><a className="mt-2 inline-block font-bold text-brand-link hover:underline" href={STELLAR_EXPERT_TX(confirmed)} target="_blank" rel="noreferrer">View transaction ↗</a></div>;
   const claimable = claimablePayout(market, position);
   if (claimable <= 0) return null; // unresolved, already claimed, or losing side
 
@@ -63,6 +66,7 @@ export function ClaimPanel({
       setPhase("submitting");
       const { hash } = await submitSignedTx(signedXdr);
       toast.success(`Claimed ${amount} · ${hash.slice(0, 8)}…`);
+      setConfirmed(hash);
       onClaimed?.();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Claim failed");

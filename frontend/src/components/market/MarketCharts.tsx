@@ -29,12 +29,10 @@ interface Row {
 export function MarketCharts({
   marketId,
   allTrades,
-  liveYes,
   resolveTime,
 }: {
   marketId: number;
   allTrades?: Awaited<ReturnType<typeof fetchTrades>>;
-  liveYes: number; // fraction 0..1
   resolveTime: Date;
 }) {
   const [range, setRange] = useState<ChartRange>("ALL");
@@ -58,22 +56,18 @@ export function MarketCharts({
         setConfigured(res.configured);
         setHasTrades(res.points.length > 0);
         setTradeCount(res.points.length);
-        const now = Date.now();
         const base: Row[] = res.points.map((p) => ({
           t: p.t,
           yes: p.yes * 100,
           volume: p.volume,
         }));
-        // Anchor the series to the live on-chain price as the final point.
-        if (base.length === 0 || now - base[base.length - 1].t > 1000) {
-          base.push({ t: now, yes: liveYes * 100, volume: 0 });
-        }
         setRows(base);
         // Fit the x-axis to the actual trade span (with small padding) so the
         // probability line fills the width. Previously the domain was stretched
         // to the resolve date, which squashed same-day trades into the left edge
         // and made the line look empty. The resolve marker is kept only when it
         // is close enough to the data to remain meaningful.
+        if (!base.length) { setDomain([0, 0]); return; }
         const times = base.map((r) => r.t);
         const lo = Math.min(...times);
         const hi = Math.max(...times);
@@ -96,7 +90,7 @@ export function MarketCharts({
     return () => {
       cancelled = true;
     };
-  }, [marketId, range, liveYes, resolveMs, allTrades]);
+  }, [marketId, range, resolveMs, allTrades]);
 
   const fmtTime = (t: number) => {
     const d = new Date(t);
@@ -108,8 +102,8 @@ export function MarketCharts({
   return (
     <div className="rounded-xl border border-border bg-surface p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
-          YES probability
+        <div className="text-base font-bold text-foreground">
+          Yes probability history
         </div>
         <div className="flex gap-1 rounded-md border border-border-strong p-0.5">
           {RANGES.map((r) => (
@@ -129,9 +123,10 @@ export function MarketCharts({
           ))}
         </div>
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">Implied Yes prices from executed trades. Current spot quotes come from the contract.</p>
 
       {loading ? (
-        <Skeleton className="h-[220px] w-full" />
+        <Skeleton className="h-[290px] w-full" />
       ) : !configured ? (
         <ChartEmpty
           title="Chart data unavailable"
@@ -140,18 +135,18 @@ export function MarketCharts({
       ) : !hasTrades ? (
         <ChartEmpty
           title="No trades yet"
-          hint="The probability line will appear after the first trade."
+          hint="There are no indexed trades in this time range."
         />
       ) : (
         <>
           {/* Probability */}
-          <div className="h-[190px] w-full">
+          <div className="h-[200px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
                 <defs>
                   <linearGradient id="probFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.32} />
-                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--brand-link)" stopOpacity={0.32} />
+                    <stop offset="100%" stopColor="var(--brand-link)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -192,12 +187,12 @@ export function MarketCharts({
                   />
                 )}
                 <Area
-                  type="monotone"
+                  type="linear"
                   dataKey="yes"
-                  stroke="var(--primary)"
+                  stroke="var(--brand-link)"
                   strokeWidth={2}
                   fill="url(#probFill)"
-                  dot={false}
+                  dot={rows.length === 1}
                   isAnimationActive={false}
                 />
               </AreaChart>
@@ -229,7 +224,7 @@ export function MarketCharts({
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-dim">
+          <div className="mt-1 text-center text-xs text-muted-foreground">
             Volume
             {tradeCount > 0 && (
               <span className="text-muted-fg">

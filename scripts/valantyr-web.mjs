@@ -27,15 +27,16 @@ const env = {...process.env,
   NEXT_PUBLIC_STELLAR_NETWORK:'testnet', NEXT_PUBLIC_ORAKEL_CONTRACT_ID:state.contract,
   NEXT_PUBLIC_TEST_USDC_SAC:state.token, NEXT_PUBLIC_TEST_ASSET:'VUSD', NEXT_PUBLIC_ADMIN_ADDRESS:state.accounts.admin,
   NEXT_PUBLIC_STELLAR_RPC_URL:endpoint, NEXT_PUBLIC_STELLAR_SUBMIT_RPC_URL:endpoint,
-  SUPABASE_SERVICE_ROLE_KEY:'', SUPABASE_URL:'', VALANTYR_REPLAY_RUN:archive,
+  VALANTYR_SUPABASE_SECRET_KEY:'', SUPABASE_SERVICE_ROLE_KEY:'', SUPABASE_URL:'', VALANTYR_REPLAY_RUN:archive,
 };
 const hosted = process.env.VALANTYR_HOSTED_PROJECT !== undefined;
 if (hosted) {
-  if (run !== 'p1' || mode !== 'dev' || process.env.VALANTYR_HOSTED_PROJECT !== 'wjgrcwrzolutluwdinwn' ||
+  if (run !== 'p1' || !['dev','start'].includes(mode) || process.env.VALANTYR_HOSTED_PROJECT !== 'wjgrcwrzolutluwdinwn' ||
       process.env.SUPABASE_URL !== 'https://wjgrcwrzolutluwdinwn.supabase.co' ||
       !process.env.SUPABASE_SERVICE_ROLE_KEY?.startsWith('sb_secret_')) {
     throw new Error('Hosted access requires the local P1 testnet profile');
   }
+  env.VALANTYR_SUPABASE_SECRET_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
   env.SUPABASE_URL = process.env.SUPABASE_URL;
   env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 }

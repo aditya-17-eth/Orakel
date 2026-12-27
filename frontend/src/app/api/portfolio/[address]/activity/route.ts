@@ -28,13 +28,12 @@ export async function GET(
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json({ activity: [], configured: false });
+    return NextResponse.json({ activity: [], configured: false, status: "unconfigured" });
   }
 
   const rows = await readEventHistory(supabase, CONTRACT_ID, ACTIVITY_NAMES, { wallet: address });
   if (!rows) {
-    // Degrade gracefully so the activity feed shows a clean empty state on error.
-    return NextResponse.json({ activity: [], configured: false });
+    return NextResponse.json({ activity: [], configured: false, status: "error" }, { status: 503 });
   }
 
   const activity: ActivityItem[] = [];

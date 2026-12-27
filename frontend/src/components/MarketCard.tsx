@@ -1,72 +1,122 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { ParsedMarket, MarketState } from "@/lib/types";
+import Image from "next/image";
 import { displayYesFraction } from "@/lib/contract";
-import { cents, shortDate } from "@/lib/format";
-import { CategoryChip, StatusBadge, SplitBar, OutcomePill } from "@/components/market/primitives";
+import { cents, dateTime } from "@/lib/format";
+import { marketIllustration, marketPhase } from "@/lib/market-browser";
+import { ASSET_LABEL } from "@/lib/stellar";
+import { MarketState, Outcome, type ParsedMarket } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export function MarketCard({ market, locked }: { market: ParsedMarket; locked?: boolean }) {
-  const yes = displayYesFraction(market);
-  const corrected = market.state === MarketState.Resolved && market.proposedOutcome != null &&
-    market.proposedOutcome !== market.outcome;
-  const showStatus = market.state !== MarketState.Open;
+const outcomeLabels = {
+  [Outcome.Yes]: "Yes",
+  [Outcome.No]: "No",
+  [Outcome.Void]: "Void",
+};
+
+export function MarketCard({ market, now, compact = false }: { market: ParsedMarket; now: number; compact?: boolean }) {
+  const { id, question, category, state, lockTime, proposedOutcome, outcome } = market;
+  const phase = marketPhase(market, now);
+  const open = phase === "Open";
+  const resolved = phase === "Resolved";
+  const yesFraction = open ? displayYesFraction(market) : 0;
+  const yes = Math.round(yesFraction * 10000) / 100;
+  const no = Math.round((1 - yesFraction) * 10000) / 100;
+  const href = "/market/" + id;
+  const status = state === MarketState.Disputed ? "Disputed"
+    : state === MarketState.Proposed ? "Proposed"
+    : phase === "In review" ? "Closed" : phase;
+  const settlement = proposedOutcome != null && outcome != null && proposedOutcome !== outcome
+    ? "Proposal overturned"
+    : market.disputer ? "Proposal upheld" : "Finalized without dispute";
 
   return (
-    <Link
-      href={`/market/${market.id}`}
-      className="group relative flex h-full min-h-[222px] flex-col overflow-hidden rounded-2xl border border-border bg-surface p-4 transition-[border-color,transform,box-shadow] hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_18px_55px_rgba(16,45,56,0.07)] focus-visible:ring-2 focus-visible:ring-primary sm:p-5"
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-16 -top-16 h-36 w-36 rounded-full bg-primary/0 blur-3xl transition-colors duration-300 group-hover:bg-primary/10"
-      />
-      <div className="relative mb-4 flex flex-wrap items-center gap-2">
-        <span className="font-mono text-xs text-muted-fg">#{market.id}</span>
-        <CategoryChip category={market.category} />
-        {showStatus ? (
-          <StatusBadge state={market.state} />
-        ) : locked ? <span className="text-xs text-warning">Locked</span> : (
-          <span className="font-mono text-[10px] text-dim">
-            Closes {shortDate(market.lockTime)}
+    <article className="flex min-w-0 flex-col gap-3">
+      <div className={"flex flex-1 flex-col rounded-lg border bg-card " + (compact ? "min-h-[220px] gap-3 p-4" : "min-h-[280px] gap-4 p-4 sm:p-6")}>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="capitalize">
+            {category.replaceAll("_", " ") || "General"} / #{id}
           </span>
+          <span className="rounded-md border bg-background px-2 py-1 font-bold text-foreground">
+            {status}
+          </span>
+        </div>
+        <div className="flex min-w-0 items-start gap-3">
+          <Image src={marketIllustration(category, id)} alt="" width={80} height={80}
+            className={"size-16 shrink-0 rounded-md object-cover" + (compact ? "" : " sm:size-20")} />
+          <h2 className="min-w-0 text-lg font-bold leading-snug">
+            <Link href={href} className="hover:underline">{question}</Link>
+          </h2>
+        </div>
+
+        {open ? (
+          <div className="mt-auto space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 font-bold tabular-nums">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[36px] leading-none tracking-tight">{yes}%</span>
+                <span className="text-sm text-brand-link">Yes</span>
+              </div>
+              <span className="text-sm">No {no}%</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+              <div className="h-full rounded-full bg-probability" style={{ width: yes + "%" }} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-center text-sm font-bold tabular-nums">
+              <Link href={href + "?side=yes"} aria-label={"View Yes for " + question}
+                className="flex min-h-11 items-center justify-center rounded-md bg-primary px-2 py-2 text-primary-foreground hover:bg-primary-hover">
+                View Yes {cents(yesFraction)}
+              </Link>
+              <Link href={href + "?side=no"} aria-label={"View No for " + question}
+                className="flex min-h-11 items-center justify-center rounded-md border bg-background px-2 py-2 text-foreground hover:border-primary">
+                View No {cents(1 - yesFraction)}
+              </Link>
+            </div>
+            <p className="flex flex-wrap justify-between gap-2 text-xs leading-5 text-muted-foreground tabular-nums">
+              <span>{market.collateralLocked.toLocaleString("en-US", { maximumFractionDigits: 2 })} {ASSET_LABEL} liquidity</span>
+              <span>Closes {dateTime(lockTime)}</span>
+            </p>
+          </div>
+        ) : (
+          <div className="mt-auto space-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {proposedOutcome != null && (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  Proposed <span className="rounded-md border bg-background px-2 py-1 font-bold text-foreground">
+                    {outcomeLabels[proposedOutcome]}
+                  </span>
+                </div>
+              )}
+              {resolved && outcome != null && (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  Final <strong className="rounded-md border bg-background px-3 py-1 text-lg">{outcomeLabels[outcome]}</strong>
+                </div>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {resolved ? outcome == null ? "Outcome unavailable" : settlement : "Trading closed"}
+            </p>
+          </div>
         )}
-        <ArrowUpRight
-          className="ml-auto h-4 w-4 text-dim transition-[color,transform] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
-          aria-hidden="true"
-        />
       </div>
-
-      <div className="relative mb-4 line-clamp-3 text-xl [overflow-wrap:anywhere] font-semibold leading-snug tracking-[-0.015em] text-pretty">
-        {market.question}
+      <div className="flex flex-wrap items-center gap-2 px-1 text-sm leading-5 text-primary">
+        <Link href={href} className="py-2 hover:underline" aria-label={"Market details for " + question}>Market details</Link>
+        <span aria-hidden="true" className="text-muted-foreground">/</span>
+        <Link href={href + "#resolution-rules"} className="py-2 hover:underline" aria-label={"Resolution rules for " + question}>Resolution rules</Link>
       </div>
+    </article>
+  );
+}
 
-      {market.state === MarketState.Resolved && market.outcome != null ? (
-        <div className="mt-auto border-t pt-4">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-3 text-sm">
-            {market.proposedOutcome != null && <>Proposed <OutcomePill outcome={market.proposedOutcome}/><span aria-hidden="true" className="text-muted-fg">→</span></>}
-            Final <OutcomePill outcome={market.outcome}/>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
-            <span className={corrected ? "text-warning" : "text-muted-fg"}>
-              {corrected ? "Proposal overturned" : market.disputer ? "Proposal upheld" : "Uncontested"}
-            </span>
-            <span className="text-primary group-hover:underline">View settlement</span>
-          </div>
-        </div>
-      ) : <>
-      <SplitBar yes={yes} className="relative mb-3" />
-
-      <div className="relative mt-auto flex gap-2">
-        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-yes/10 bg-[color:var(--yes)]/10 py-2.5 text-center font-mono text-sm font-semibold text-yes transition-colors group-hover:border-yes/20">
-          Yes · {cents(yes)}
-        </div>
-        <div className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-no/10 bg-[color:var(--no)]/10 py-2.5 text-center font-mono text-sm font-semibold text-no transition-colors group-hover:border-no/20">
-          No · {cents(1 - yes)}
-        </div>
+export function MarketCardSkeleton({ compact = false }: { compact?: boolean }) {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-3">
+      <div className={"flex flex-col rounded-lg border bg-card " + (compact ? "min-h-[220px] gap-3 p-4" : "min-h-[280px] gap-4 p-4 sm:p-6")}>
+        <div className="flex justify-between gap-3"><Skeleton className="h-4 w-24"/><Skeleton className="h-6 w-16"/></div>
+        <div className="flex gap-3"><Skeleton className="size-16 shrink-0 sm:size-20"/><div className="flex-1 space-y-2"><Skeleton className="h-5 w-full"/><Skeleton className="h-5 w-4/5"/><Skeleton className="h-5 w-3/5"/></div></div>
+        <div className="mt-auto space-y-3"><Skeleton className="h-9 w-3/5"/><Skeleton className="h-5 w-4/5"/></div>
       </div>
-      </>}
-    </Link>
+      <Skeleton className="my-2 h-5 w-48"/>
+    </div>
   );
 }

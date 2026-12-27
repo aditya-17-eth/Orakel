@@ -258,7 +258,8 @@ export async function prepareTrade(
   const minOut = minimumOutput(quoted, slippageBps);
   const guarded = await build(minOut);
   const sim = await simulateOrThrow(guarded);
-  return { quoted, minOut, xdr: StellarSdk.rpc.assembleTransaction(guarded, sim).build().toXDR(),
+  const assembled = StellarSdk.rpc.assembleTransaction(guarded, sim).build();
+  return { quoted, minOut, xdr: assembled.toXDR(), feeStroops: assembled.fee,
     validUntil: Date.now() + 45000 };
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
+import { liquidityError } from "@/lib/wallet-session";
 import {
   buildAddLiquidityTx,
   buildRemoveLiquidityTx,
@@ -15,6 +16,8 @@ import { config, ASSET_LABEL } from "@/lib/stellar";
 import { ParsedMarket, MarketState } from "@/lib/types";
 import { parseUnits, formatUnits, poolShare } from "@/lib/trade-quote";
 import { cn } from "@/lib/utils";
+import { STELLAR_EXPERT_TX } from "@/lib/format";
+import { Skeleton } from "./ui/skeleton";
 
 
 export function LiquidityPanel({
@@ -35,6 +38,7 @@ export function LiquidityPanel({
   const lpShares = shares ?? 0n;
   const [phase, setPhase] = useState<"idle" | "checking" | "signing" | "submitting">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<{ hash: string; label: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -64,8 +68,11 @@ export function LiquidityPanel({
     if (!address || busy) return;
     setPhase("checking");
     setError(null);
+    setConfirmed(null);
+    let stage = "Wallet network check";
     try {
       if (!(await ensureNetwork())) return;
+      stage = "Liquidity preview";
       const xdr = await build();
       setPhase("signing");
       let signedXdr: string;
@@ -81,14 +88,17 @@ export function LiquidityPanel({
         return;
       }
       setPhase("submitting");
+      stage = "Submission";
       const { hash } = await submitSignedTx(signedXdr);
       toast.success(`${success} · ${hash.slice(0, 8)}…`);
+      setConfirmed({hash, label: success});
+      if (success === "LP payout claimed") setLpShares(0n);
+      else setLpShares(undefined);
       if (resetAmount) setAmount("");
       setRevision(n => n + 1);
       onChanged?.();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(/simulation failed:/i.test(msg) ? msg.replace(/^.*simulation failed:\s*/i, "").slice(0, 160) : msg);
+      setError(liquidityError(stage, e));
     } finally {
       setPhase("idle");
     }
@@ -105,7 +115,7 @@ export function LiquidityPanel({
   return (
     <div className="rounded-xl border border-border bg-surface p-5">
       <div className="mb-4 flex items-center justify-between">
-        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-dim">
+        <div className="text-lg font-bold">
           Liquidity
         </div>
         <div className="font-mono text-[11px] text-muted-fg">
@@ -114,7 +124,8 @@ export function LiquidityPanel({
       </div>
 
       {connected && shares === null && <p className="mb-3 text-sm text-warning">LP balance unavailable. <button type="button" className="underline" onClick={() => setRevision(n => n + 1)}>Retry</button></p>}
-      {connected && shares === undefined && <p className="text-sm text-muted-fg">Checking LP balance…</p>}
+      {connected && shares === undefined && <Skeleton className="mb-3 h-5 w-40" aria-label="Checking LP balance"/>}
+      {confirmed && <p role="status" className="mb-3 rounded-md border border-yes/30 bg-yes/8 p-3 text-sm text-yes">{confirmed.label}. <a className="text-brand-link underline" href={STELLAR_EXPERT_TX(confirmed.hash)} target="_blank" rel="noreferrer">View transaction</a></p>}
       {error && <p role="alert" className="mb-3 flex gap-2 break-words text-sm text-no"><AlertTriangle className="size-4 shrink-0"/>{error}</p>}
       {resolved ? shares == null ? null : (
         // After resolution LP shares redeem via claim_lp (pro-rata pool payout).

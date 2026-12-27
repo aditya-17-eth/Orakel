@@ -4,7 +4,6 @@ import type { Settlement } from "@/lib/record";
 import { ASSET_LABEL } from "@/lib/stellar";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { ExternalLink } from "lucide-react";
 import { ParsedMarket, MarketState, Outcome } from "@/lib/types";
 import { fetchTimeline } from "@/lib/api";
@@ -48,28 +47,34 @@ export function ResolutionTimeline({ market, record }: { market: ParsedMarket; r
   const [events, setEvents] = useState<TimelineEvent[] | null>(null);
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = () => fetchTimeline(market.id)
-      .then((res) => {
+    async function poll() {
+      let complete = false;
+      try {
+        const res = await fetchTimeline(market.id);
         if (cancelled) return;
-        setEvents(res.events);
+        if (res.configured) setEvents(res.events);
         setConfigured(res.configured);
-      })
-      .catch(() => { if (!cancelled) setConfigured(false); })
-      .finally(() => {
-        if (cancelled) return;
-        setLoading(false);
-        if (market.state !== MarketState.Resolved || !record) timer = setTimeout(poll, 15000);
-      });
+        complete = res.configured && res.events.some(e => e.name === "arb_res" || e.name === "final");
+      } catch {
+        if (!cancelled) setConfigured(false);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          if (!complete || market.state !== MarketState.Resolved) timer = setTimeout(poll, 15000);
+        }
+      }
+    }
     void poll();
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [market.id, market.state, record]);
+  }, [market.id, market.state, attempt]);
 
   const steps = buildSteps(market, events ?? []);
   if (record) {
@@ -90,6 +95,7 @@ export function ResolutionTimeline({ market, record }: { market: ParsedMarket; r
     <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
       <h2 className="mb-5 text-xl font-semibold tracking-tight">Resolution timeline</h2>
 
+      <div className="mb-4 grid gap-2 text-sm sm:grid-cols-2"><div className="rounded-md border bg-card p-3"><span className="block text-xs text-muted-foreground">Trading closes</span><strong className="mt-1 block tabular-nums">{dateTime(market.lockTime)}</strong></div><div className="rounded-md border bg-card p-3"><span className="block text-xs text-muted-foreground">Observation</span><strong className="mt-1 block tabular-nums">{dateTime(market.resolveTime)}</strong></div></div>
       {loading ? (
         <div className="flex flex-col gap-3">
           {[0, 1, 2, 3].map((i) => (
@@ -99,7 +105,7 @@ export function ResolutionTimeline({ market, record }: { market: ParsedMarket; r
       ) : (
         <ol className="relative flex flex-col gap-3">
           {steps.map((step, i) => (
-            <StepRow key={step.key} step={step} index={i} isLast={i === steps.length - 1} />
+            <StepRow key={step.key} step={step} isLast={i === steps.length - 1} />
           ))}
         </ol>
       )}
@@ -122,9 +128,10 @@ export function ResolutionTimeline({ market, record }: { market: ParsedMarket; r
         </dl>
       )}
       {!configured && (
-        <p className="mt-4 font-mono text-[11px] text-dim">
-          {record ? "Transaction links come from the saved testnet run. Its evidence and resolution ledger match this market." : "Showing contract data. Indexed transaction links are unavailable."}
-        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          <p role="status">Index unavailable. {record ? "Showing archived links and contract data." : events?.length ? "Showing the last loaded history." : "Showing contract data only."}</p>
+          <button type="button" className="min-h-11 font-semibold text-brand-link hover:underline" onClick={() => setAttempt(n => n + 1)}>Retry history</button>
+        </div>
       )}
     </div>
   );
@@ -132,36 +139,24 @@ export function ResolutionTimeline({ market, record }: { market: ParsedMarket; r
 
 function StepRow({
   step,
-  index,
   isLast,
 }: {
   step: Step;
-  index: number;
   isLast: boolean;
 }) {
   const reached = step.reached;
   const dominant = step.dominant && reached;
 
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.08, duration: 0.35, ease: "easeOut" }}
-      className="relative flex gap-2 sm:gap-4"
+    <li className="relative flex gap-2 sm:gap-4"
     >
       {/* rail */}
       <div className="flex flex-col items-center">
-        <motion.span
-          initial={false}
-          animate={
-            dominant
-              ? { scale: [1, 1.15, 1], transition: { duration: 1.6, repeat: Infinity } }
-              : { scale: 1 }
-          }
+        <span
           className={cn(
             "mt-1 h-3 w-3 shrink-0 rounded-full ring-4",
             dominant
-              ? "bg-[color:var(--dispute)] ring-amber-100"
+              ? "bg-[color:var(--dispute)] ring-warning/15"
               : reached
                 ? "bg-primary ring-[color:var(--primary)]/15"
                 : "bg-surface-raised ring-transparent"
@@ -182,7 +177,7 @@ function StepRow({
         className={cn(
           "mb-1 min-w-0 flex-1 rounded-lg border px-3 sm:px-4 py-3 transition-colors",
           dominant
-            ? "border-amber-300 bg-amber-50"
+            ? "border-warning/35 bg-warning/8"
             : reached
               ? "border-border-strong bg-surface-raised/40"
               : "border-dashed border-border bg-transparent"
@@ -192,7 +187,7 @@ function StepRow({
           <span
             className={cn(
               "font-semibold",
-              dominant ? "text-warning text-[15px]" : reached ? "text-foreground text-sm" : "text-dim text-sm"
+              dominant ? "text-warning text-sm" : reached ? "text-foreground text-sm" : "text-dim text-sm"
             )}
           >
             {step.label}
@@ -260,7 +255,7 @@ function StepRow({
           </div>
         )}
       </div>
-    </motion.li>
+    </li>
   );
 }
 
@@ -334,7 +329,8 @@ function buildSteps(market: ParsedMarket, events: TimelineEvent[]): Step[] {
     txHash: dispute?.txHash,
     note: disputed
       ? disputeNote
-      : market.state === MarketState.Resolved ? "The challenge window closed without a dispute." : undefined,
+      : market.state === MarketState.Resolved ? "The challenge window closed without a dispute."
+        : market.state === MarketState.Proposed && proposedStep.ts ? "Challenges accepted until " + dateTime(new Date(proposedStep.ts + market.disputeWindow * 1000)) + "." : "Starts after a bonded proposal.",
   };
 
   const resolvedStep: Step = {

@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 
-// Two market paths meet at the final settlement.
 export function LogoMark({
   size = 26,
   className,
@@ -17,18 +16,16 @@ export function LogoMark({
       aria-hidden="true"
       className={className}
     >
-      <path d="M3 8H18L33 38L26 53Z" fill="#102D38" />
-      <path d="M46 8H61L37 56H24L30 44Z" fill="#00796F" />
-      <path d="M45 8H61L54 22H38Z" fill="#2265D8" />
+      <path fill="currentColor" d="M2 8h15v7H10v34h7v7H2zm60 0H47v7h7v34h-7v7h15zM14 19h12l6 19 6-19h12L39 47H25z"/>
     </svg>
   );
 }
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center gap-2", className)}>
-      <LogoMark size={32} className="text-foreground" />
-      <span className="text-[19px] font-semibold tracking-[-0.02em]">Valantyr</span>
+    <span className={cn("brand-display inline-block py-2 text-[25px] tracking-[-.065em] lg:text-[32px]", className)}>
+      <span className="max-[380px]:hidden">[valantyr]</span>
+      <span className="min-[381px]:hidden">[v]</span>
     </span>
   );
 }

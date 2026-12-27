@@ -16,7 +16,7 @@ try {
     if ($_ -eq 'bots/shared/scripts/seed-forex-markets.js') { return $false }
     # Keep previous recordings, production scripts and scene drafts local.
     if ($_ -match '^scripts/valantyr-(film|frames)' -or $_ -match '^docs/valantyr/13-submission/(p1-)?scenes\.md$') { return $false }
-    $_ -match '^frontend/(src/.*\.(ts|tsx|css|ico|svg)|test/.*\.mjs|content/whitepaper\.md|public/.*\.svg|package(-lock)?\.json|postcss\.config\.mjs|eslint\.config\.mjs|next\.config\.ts|tsconfig\.json|components\.json)$' -or
+    $_ -match '^frontend/(src/.*\.(ts|tsx|css|ico|svg)|test/.*\.mjs|content/whitepaper\.md|public/.*\.svg|public/market-art/[a-z0-9-]+\.webp|package(-lock)?\.json|postcss\.config\.mjs|eslint\.config\.mjs|next\.config\.ts|tsconfig\.json|components\.json)$' -or
     $_ -match '^bots/(shared|keeper|watcher|finalizer)/([a-z0-9_./-]+\.js|package(-lock)?\.json)$' -or
     $_ -match '^scripts/valantyr-[a-z-]+\.(mjs|cjs|ps1)$' -or
     $_ -match '^supabase/migrations/[a-z0-9_]+\.sql$' -or
@@ -45,23 +45,44 @@ try {
   $files += "docs/valantyr/12-validation/criteria/$($wallet.market.criteria_ref.Substring(7)).json"
   $files += "docs/valantyr/12-validation/evidence/$($wallet.receipt.evidence_hash).json"
   $files += "docs/valantyr/12-validation/receipts/$($proposal.hash).json"
-  # Include only the public market 3 commitments. Local wallet snapshots stay private.
+  # Include public commitments from the native wallet runs.
   $records = 'docs/valantyr/12-validation'
-  $tx3 = '737c9dc1f9c4c8e213ca79ad7bf08491797a3d8ba44099605359e87095ce4d76'
-  $receipt3 = Get-Content -LiteralPath "$records/receipts/$tx3.json" -Raw | ConvertFrom-Json
-  if ($receipt3.transaction -cne $tx3 -or $receipt3.market_id -ne '3' -or
-      $receipt3.contract -cne $wallet.contract -or $receipt3.network -ne 'testnet' -or
-      $receipt3.evidence_hash -cnotmatch '^[a-f0-9]{64}$') { throw 'Unexpected market 3 receipt' }
-  $files += "$records/receipts/$tx3.json"
-  $hash3 = $receipt3.evidence_hash
-  foreach ($kind in @('evidence','criteria')) {
-    $path3 = "$records/$kind/$hash3.json"
-    if ((Get-FileHash -LiteralPath $path3 -Algorithm SHA256).Hash -ne $hash3) { throw "Invalid market 3 $kind" }
-    $files += $path3
-    if ($kind -eq 'evidence') {
-      $bundle3 = Get-Content -LiteralPath $path3 -Raw | ConvertFrom-Json
-      if ($bundle3.market_id -ne '3' -or $bundle3.criteria_ref -cnotmatch '^sha256:[a-f0-9]{64}$') { throw 'Unexpected market 3 evidence' }
-      $hash3 = $bundle3.criteria_ref.Substring(7)
+  $proposals = @{
+    '3' = '737c9dc1f9c4c8e213ca79ad7bf08491797a3d8ba44099605359e87095ce4d76'
+    '4' = '2d76eb5afdfb13c77252d38b25cbe5b168040f0cd139f92b2e3481e215ac961d'
+    '5' = '010052f50d50252eb7e8e76a487834124eb62cc9774c2ddd995050860b99d6f7'
+  }
+  foreach ($marketId in $proposals.Keys) {
+    $tx = $proposals[$marketId]
+    $receipt = Get-Content -LiteralPath "$records/receipts/$tx.json" -Raw | ConvertFrom-Json
+    if ($receipt.transaction -cne $tx -or $receipt.market_id -ne $marketId -or
+        $receipt.contract -cne $wallet.contract -or $receipt.network -ne 'testnet' -or
+        $receipt.evidence_hash -cnotmatch '^[a-f0-9]{64}$') { throw "Unexpected market $marketId receipt" }
+    $files += "$records/receipts/$tx.json"
+    $hash = $receipt.evidence_hash
+    foreach ($kind in @('evidence','criteria')) {
+      $path = "$records/$kind/$hash.json"
+      if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $hash) { throw "Invalid market $marketId $kind" }
+      $files += $path
+      if ($kind -eq 'evidence') {
+        $bundle = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+        if ($bundle.market_id -ne $marketId -or $bundle.criteria_ref -cnotmatch '^sha256:[a-f0-9]{64}$') { throw "Unexpected market $marketId evidence" }
+        $hash = $bundle.criteria_ref.Substring(7)
+      }
+    }
+  }
+  # Include only explicitly planned, content-addressed P1 listing rules.
+  if (Test-Path "$records/listings") {
+    foreach ($file in Get-ChildItem -LiteralPath "$records/listings" -File -Filter '*.json') {
+      if ($file.BaseName -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid listing filename' }
+      $listing = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
+      $hash = $file.BaseName
+      $rule = "$records/criteria/$hash.json"
+      if ($listing.network -ne 'testnet' -or $listing.contract -cne $wallet.contract -or
+          $listing.criteria_ref -cne "sha256:$hash" -or (Get-FileHash -LiteralPath $rule).Hash -ne $hash) {
+        throw "Invalid P1 listing $hash"
+      }
+      $files += "$records/listings/$hash.json", $rule
     }
   }
   $sorted = $files | Sort-Object -Unique
@@ -70,7 +91,7 @@ try {
     if ($file -match '(^/|\\|\.\.|:|\.env|\.dpapi|\.(log|mp4|vtt|ics)$|adversarial-run\.json|node_modules|\.next/|\.git/)') { throw "Invalid package name $file" }
     $item=Get-Item -LiteralPath $file -Force
     if ($item.LinkType -or $item.PSIsContainer) { throw "Non-regular file $file" }
-    if ($file -notmatch '\.(wasm|ico)$') {
+    if ($file -notmatch '\.(wasm|ico|webp)$') {
       $body = [IO.File]::ReadAllText($item.FullName)
       if ($body -cmatch '(\bS[A-Z2-7]{55}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|sb_secret_[A-Za-z0-9_-]{20,}|gh[pousr]_[a-zA-Z0-9]{32,}|eyJ[a-zA-Z0-9_-]{16,}\.eyJ[a-zA-Z0-9_-]{20,}\.)') {
         throw "Review possible secret in $file"

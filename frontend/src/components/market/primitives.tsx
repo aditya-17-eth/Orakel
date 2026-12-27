@@ -20,7 +20,7 @@ export function StatusBadge({
     },
     [MarketState.Disputed]: {
       label: "Disputed",
-      cls: "text-warning bg-amber-50 border-amber-300 font-semibold",
+      cls: "text-warning bg-warning/8 border-warning/35 font-semibold",
     },
     [MarketState.Resolved]: {
       label: "Resolved",

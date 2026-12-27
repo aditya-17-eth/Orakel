@@ -1,109 +1,54 @@
 import Link from "next/link";
-import { LogoMark } from "./Logo";
+import { ArrowUpRight, Droplets } from "lucide-react";
+import { Logo } from "./Logo";
 import { GithubIcon, XIcon } from "./icons";
 import { NETWORK_LABEL, CONTRACT_ID } from "@/lib/stellar";
+import { IS_P1 } from "@/lib/networks";
 import { STELLAR_EXPERT_CONTRACT } from "@/lib/format";
 
 const REPO = "https://github.com/aditya-17-eth/Orakel";
-const CONTRACT_EXPLORER = STELLAR_EXPERT_CONTRACT(CONTRACT_ID);
 
-function ColLink({ href, children }: { href: string; children: React.ReactNode }) {
-  const external = href.startsWith("http");
-  const className =
-    "text-sm text-muted-fg transition-colors hover:text-secondary-fg";
-  return external ? (
-    <a href={href} target="_blank" rel="noreferrer" className={className}>
-      {children}
-    </a>
-  ) : (
-    <Link href={href} className={className}>
-      {children}
-    </Link>
-  );
+function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const style = "inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-brand-link hover:underline";
+  return href.startsWith("https://") ? (
+    <a href={href} target="_blank" rel="noreferrer" className={style}>{children}<ArrowUpRight size={12} aria-hidden="true"/></a>
+  ) : <Link href={href} className={style}>{children}</Link>;
 }
 
 export function Footer() {
   return (
-    <footer className="border-t border-border bg-background-deep">
-      <div className="mx-auto max-w-[1320px] px-4 pb-28 pt-12 sm:px-10 lg:pb-12">
-        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-          {/* Brand */}
-          <div className="col-span-2 sm:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <LogoMark size={28} className="text-foreground" />
-              <span className="text-[17px] font-semibold tracking-[-0.02em]">Valantyr</span>
-            </div>
-            <p className="mt-3 max-w-[220px] text-sm leading-relaxed text-muted-fg">
-              Every outcome has a record.
-            </p>
+    <footer className="border-t bg-background-deep">
+      <div className="mx-auto max-w-[1320px] px-4 pb-24 pt-8 sm:px-8 lg:pb-8">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-[minmax(0,1.5fr)_1fr_1fr_1fr]">
+          <div className="col-span-2 lg:col-span-1">
+            <Link href="/" aria-label="Valantyr home" className="inline-block"><Logo/></Link>
+            <p className="mt-1 max-w-[38ch] text-sm leading-6 text-muted-foreground">Binary prediction markets on Stellar. Follow each outcome through verifiable settlement.</p>
+            {IS_P1 && <Link href="/faucet" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border bg-surface px-3 text-sm font-bold text-brand-link hover:border-primary"><Droplets size={16}/> Get test VUSD</Link>}
           </div>
-
-          {/* Product */}
-          <div className="flex flex-col gap-3">
-            <div className="text-sm font-semibold">
-              Product
-            </div>
-            <ColLink href="/guide">Market guide</ColLink>
-            <ColLink href="/markets">Markets</ColLink>
-            <ColLink href="/portfolio">Portfolio</ColLink>
-            <ColLink href="/leaderboard">Leaderboard</ColLink>
-            <span className="flex items-center gap-2">
-              <ColLink href="/leverage">Simulator</ColLink>
-              <span className="rounded-full border border-border-strong px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-dim">
-                Preview
-              </span>
-            </span>
-          </div>
-
-          {/* Protocol */}
-          <div className="flex flex-col gap-3">
-            <div className="text-sm font-semibold">
-              Protocol
-            </div>
-            <ColLink href="/whitepaper">Whitepaper</ColLink>
-            <ColLink href={CONTRACT_EXPLORER}>Contract ↗</ColLink>
-            <ColLink href={`${REPO}/blob/master/README.md`}>Readme ↗</ColLink>
-            <span className="text-sm text-dim">Built on Stellar / Soroban</span>
-          </div>
-
-          {/* Community */}
-          <div className="flex flex-col gap-3">
-            <div className="text-sm font-semibold">
-              Community
-            </div>
-            <a
-              href="https://github.com/aditya-17-eth/Orakel.git"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Orakel on GitHub"
-              className="flex items-center gap-2 text-sm text-muted-fg transition-colors hover:text-secondary-fg"
-            >
-              <GithubIcon className="h-4 w-4" /> GitHub
-            </a>
-            <a
-              href="https://x.com/OrakelLabs"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Orakel on X"
-              className="flex items-center gap-2 text-sm text-muted-fg transition-colors hover:text-secondary-fg"
-            >
-              <XIcon className="h-3.5 w-3.5" /> @OrakelLabs
-            </a>
+          <nav aria-label="Product links" className="flex flex-col">
+            <h2 className="mb-1 text-sm font-bold">Product</h2>
+            <FooterLink href="/markets">Markets</FooterLink>
+            <FooterLink href="/portfolio">Portfolio</FooterLink>
+            <FooterLink href="/leaderboard">Leaderboard</FooterLink>
+            <FooterLink href="/profile">Your profile</FooterLink>
+          </nav>
+          <nav aria-label="Learning links" className="flex flex-col">
+            <h2 className="mb-1 text-sm font-bold">Learn</h2>
+            <FooterLink href="/guide">Market guide</FooterLink>
+            <FooterLink href="/#records">Settlement records</FooterLink>
+            <FooterLink href="/whitepaper">Whitepaper</FooterLink>
+            <FooterLink href="/leverage">Simulator</FooterLink>
+          </nav>
+          <div className="col-span-2 flex flex-col lg:col-span-1">
+            <h2 className="mb-1 text-sm font-bold">Protocol & community</h2>
+            <FooterLink href={STELLAR_EXPERT_CONTRACT(CONTRACT_ID)}>Stellar contract</FooterLink>
+            <FooterLink href={REPO}><GithubIcon className="size-4"/> GitHub</FooterLink>
+            <FooterLink href="https://x.com/OrakelLabs"><XIcon className="size-4"/> @OrakelLabs</FooterLink>
           </div>
         </div>
-
-        {/* Bottom bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border pt-6 sm:flex-row">
-          <div className="flex items-center gap-2 text-dim">
-            <LogoMark size={16} className="text-dim" />
-            <span className="font-mono text-[11px]">
-              {NETWORK_LABEL} — not financial advice
-            </span>
-          </div>
-          <div className="flex items-center gap-2 font-mono text-[11px] text-muted-fg">
-            <span className="h-1.5 w-1.5 rounded-full bg-yes" />
-            {NETWORK_LABEL}
-          </div>
+        <div className="mt-8 flex flex-col gap-3 border-t pt-5 text-xs leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>Built on Stellar · {NETWORK_LABEL === "Testnet" ? "Test assets only. No monetary value." : "Market participation carries risk."}</span>
+          <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-yes" aria-hidden="true"/>Stellar {NETWORK_LABEL}</div>
         </div>
       </div>
     </footer>

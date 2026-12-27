@@ -4,9 +4,13 @@
 
 **Every outcome has a record.** Valantyr extends Orakel for market operators and traders who need to verify a disputed prediction-market payout. Follow the incorrect NO proposal, signed challenge, 2-of-3 YES correction and VUSD redemption on Stellar testnet. Test assets have no monetary value.
 
-[Open local review](docs/valantyr/13-submission/review.html) · [Start here](docs/valantyr/README.md) · [Release audit](docs/valantyr/03-orakel-audit/release-audit.md) · [Setup and tests](docs/valantyr/12-validation/README.md) · [Scope and eligibility](docs/valantyr/01-hackathon/eligibility-scoring.md)
+[Live testnet app](https://orakel-one.vercel.app/) · [Open local review](docs/valantyr/13-submission/review.html) · [Start here](docs/valantyr/README.md) · [Release audit](docs/valantyr/03-orakel-audit/release-audit.md) · [Setup and tests](docs/valantyr/12-validation/README.md) · [Scope and eligibility](docs/valantyr/01-hackathon/eligibility-scoring.md)
 
 [Market #3 validation](docs/valantyr/12-validation/market-3.md) covers native Varial signing, a 33.9879598 test VUSD claim and hosted Supabase reconciliation. The trader did not deposit liquidity before lock. The seed provider redeemed separately.
+
+[Market #5 validation](docs/valantyr/12-validation/market-5.md) covers three signed trades, liquidity deposit and withdrawal, trader and LP payout claims, and the connected portfolio and profile checks. The deployed app passed a six-market smoke check covering 49 transactions and 16 public proof files. All 126 automated tests passed.
+
+[Open judge market #6](https://orakel-one.vercel.app/market/6) is available for trading until January 3, 2027 at 11:59 UTC. Get [25 test VUSD](https://orakel-one.vercel.app/faucet), inspect the [listing verification](docs/valantyr/12-validation/market-6.md), or follow the [market operator guide](docs/valantyr/12-validation/market-operator.md) for independent creation and indexer operation.
 
 ## Run the testnet demo
 

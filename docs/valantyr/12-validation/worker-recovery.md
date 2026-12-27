@@ -4,6 +4,35 @@ The initial read-only check ran on 25 December 2026 IST on the frozen P1 testnet
 
 The later [market 3 run](market-3.md) verified native Varial signatures and nine more events across eight transactions. The combined comparison covered 38 events across 34 market transactions. The earlier connection checks below describe the state before this run.
 
+## Five-market release check · 26 December 2026
+
+The production build running on loopback against Mumbai returned 43 events across 38 transactions for markets 0–4. The five timelines had 9, 8, 12, 9 and 5 events and the charts had 2, 2, 3, 3 and 0 trades. Two ranked accounts returned portfolio activity. Fourteen criteria and evidence downloads matched their SHA-256 filenames. The 29-event digest below covers only the original three markets.
+
+The signed-out browser check exercised both homepage outcomes at 1360 and 390 pixels, a dark desktop view, and retries after simulated HTTP 503 responses on rankings and market 0 history. It did not sign transactions. The public deployment still returned unavailable history and a failed leaderboard at the audit. The former project hostname failed DNS locally. Check the deployment settings and server logs before attributing the public failure to that hostname.
+
+### Reproduce locally
+
+Use the existing Windows credential and a clean P1 build. The preview binds to loopback. No key is needed at build time.
+
+```powershell
+node scripts/valantyr-web.mjs p1 build
+pwsh -NoProfile -File scripts/valantyr-hosted.ps1 preview -Port 3681
+# In another terminal
+node scripts/valantyr-check-site.mjs http://127.0.0.1:3681
+pwsh -NoProfile -File scripts/valantyr-hosted.ps1 catchup
+pwsh -NoProfile -File scripts/valantyr-hosted.ps1 health
+```
+
+The check command targets this five-market snapshot. Additional accounts or claims call for a fresh comparison. The catchup command needs an existing scoped checkpoint and the exclusive writer lock. It only advances the local cursor through empty pages. Pending events stop it before database writes. Do not reset the checkpoint. Review missing history and obtain approval for an actual sync.
+
+Two read-only passes reached ledgers 6,455,368 and 6,455,372 without new events. A heartbeat in mode check or sync records one pass. Only mode watch with fresh advancing ledgers supports a claim of ongoing operation. The worker rechecks database access every minute, reports incomplete backfills as unhealthy and flags a stationary tip after at least 90 seconds or three polling intervals, whichever is longer.
+
+### Production handoff
+
+Use a dedicated server secret for the Mumbai project in `VALANTYR_SUPABASE_SECRET_KEY` on the P1 deployment. Set it in the hosting provider's private environment settings only. Never use a public prefix, commit a key, or paste one into chat. The server pairs this setting exclusively with the Mumbai origin. Without that setting, an existing matching server URL and key or a loopback database can still be used. A foreign hosted URL fails closed for P1. Other contract deployments keep their own configuration. A configured read failure returns HTTP 503. Missing configuration is reported separately.
+
+Before release review the exact revision, all market 4 JSON files and frontend artwork. Obtain approval before changing production settings or deploying. Repeat the site check with the authorized deployment URL, inspect both settlement histories and confirm no secrets appear in responses. If verification fails, retain the last known working revision and configuration for rollback.
+
 ## Safe checks from the repository root
 
 Use Node 22 with the dependencies in `bots/shared` installed. The first three checks work offline. The fourth reads Stellar and Reflector. The fifth runs on the configured Windows machine and queries the hosted P1 interval through the Supabase REST API.

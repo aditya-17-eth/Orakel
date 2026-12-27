@@ -40,25 +40,10 @@ function stringifyVolume(value: unknown): string {
 }
 
 export async function GET() {
-  // Distinguish "not configured" (missing env) from a real request failure so
-  // the UI can say what actually happened — never collapse both to one state.
-  const missing: string[] = [];
-  if (!process.env.SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    missing.push("SUPABASE_URL");
-  }
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    missing.push("SUPABASE_SERVICE_ROLE_KEY");
-  }
-  if (!CONTRACT_ID) missing.push("NEXT_PUBLIC_ORAKEL_CONTRACT_ID");
-
   const supabase = getSupabaseAdmin();
-  if (!supabase || missing.length > 0) {
+  if (!supabase || !CONTRACT_ID) {
     return NextResponse.json<LeaderboardResponse>({
-      status: "unconfigured",
-      reason: missing.length
-        ? `Missing environment ${missing.length > 1 ? "variables" : "variable"}: ${missing.join(", ")}`
-        : "Supabase client is not configured.",
-      rows: [],
+      status: "unconfigured", reason: "No matching index configured.", rows: [],
     });
   }
 
@@ -67,17 +52,11 @@ export async function GET() {
     p_limit: LIMIT,
   });
 
-  if (error) {
+  if (error || !Array.isArray(data)) {
+    console.error("[leaderboard] indexed read failed", error?.code || "unavailable");
     return NextResponse.json<LeaderboardResponse>({
-      status: "error",
-      error: {
-        message: error.message,
-        code: error.code,
-        hint: error.hint ?? undefined,
-        details: error.details ?? undefined,
-      },
-      rows: [],
-    });
+      status: "error", error: { message: "Rankings temporarily unavailable." }, rows: [],
+    }, { status: 503 });
   }
 
   const rows: LeaderboardRow[] = (Array.isArray(data) ? data : []).map(

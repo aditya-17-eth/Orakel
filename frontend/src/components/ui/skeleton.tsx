@@ -7,7 +7,7 @@ export function Skeleton({
   return (
     <div
       className={cn(
-        "animate-pulse rounded-md bg-surface-raised/70",
+        "motion-safe:animate-pulse rounded-md bg-border/55",
         className
       )}
       {...props}
