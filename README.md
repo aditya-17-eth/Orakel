@@ -251,6 +251,17 @@ node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --judge-marke
 
 See [validation records](docs/valantyr/12-validation/README.md), [Market #5](docs/valantyr/12-validation/market-5.md) and [Market #6](docs/valantyr/12-validation/market-6.md).
 
+## Roadmap
+
+These are projected milestones for 2027. Timing depends on tester feedback, integration results, and security review.
+
+| Target window | Planned work |
+| --- | --- |
+| January 2027 | Review feedback from users, testers, and judges. Use it to prioritize fixes to wallet onboarding, trade quotes, and settlement replay. Verify indexer recovery and the full settlement cycle for the Gold and Nvidia xStock markets. |
+| February–March 2027 | Publish an SDK and examples for market data and the x402 API. Prototype passkey onboarding and scoped spending in the app using Smart Account Kit and Protocol 27 delegation on testnet. |
+| April–June 2027 | Evaluate a four-source median for eligible price feeds. Test how settlement handles inconsistent prices and missing observations. Explore independent dispute review and prototype an MPP integration for market reports. |
+| July 2027 onward | Assess cross-chain collateral and payments. Decide whether to pursue a limited Valantyr mainnet pilot after an external security review, independent dispute review, and testnet reliability checks. |
+
 ## Current release
 
 Valantyr demonstrates real testnet trading, liquidity, evidence-backed settlement, full wallet-signed redemption and transparent public records. The current test assets have no monetary value. The settlement rehearsals establish transaction authorization and reproducibility, while independent dispute adjudication and an external security audit remain future milestones.
