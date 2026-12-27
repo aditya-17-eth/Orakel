@@ -29,6 +29,12 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 **Stellar testnet contract** [CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT](https://stellar.expert/explorer/testnet/contract/CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT)
 
+**Source release** [Valantyr Full Orbit source (5021939)](https://github.com/aditya-17-eth/Orakel/tree/50219392c6afbb62d6c983b1d10e58bcd4ae5a6a)
+
+## Stellar 2026 ecosystem relevance
+
+The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach and protocol upgrades. Valantyr directly uses Reflector historical prices and native Varial wallet signing. Its frozen Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. The project does not implement post-quantum signature verification, agent payment rails or the listed cross-chain integrations.
+
 ## Development history and limitations
 
 Solo entry built on [Orakel at 61f7eea](https://github.com/aditya-17-eth/Orakel/commit/61f7eead857dec4b4900d64365c3851bfa033ed0). Existing components included the trading engine, bonded disputes, bots, multisig settlement and frontend. New work includes evidence binding, replay, persistent receipts, exact observation rules, AMM and LP accounting fixes, event history repairs, quote previews and the Valantyr interface.
@@ -38,7 +44,7 @@ The saved transactions are from testnet rehearsals with valueless VUSD. The oper
 ## Owner review before sending
 
 - Confirm eligibility, registration and derivative-project disclosure against the [portal rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules). The entrant must personally confirm any legal declarations.
-- Use the final approved source revision and compare it against the baseline. The predecessor link alone cannot reproduce Valantyr.
+- Use the published source revision linked above and compare it against the baseline. The predecessor link alone cannot reproduce Valantyr.
 - Review the narrated demo and publish the approved video link if including it in the entry.
-- Confirm the current source revision is public and reproduces the deployed release. The public app was promoted successfully; source publication, media upload and portal submission remain pending.
+- The source release is public and the deployed app passed its historical and open-market checks. Media upload and portal submission remain pending.
 - Market 6 is open and its creation event is indexed. Keep the Windows indexer host awake and online and ensure a keeper captures the exact January 3 observation.
