@@ -18,7 +18,7 @@ try {
     if ($_ -match '^scripts/valantyr-(film|frames)' -or $_ -match '^docs/valantyr/13-submission/(p1-)?scenes\.md$') { return $false }
     $_ -match '^frontend/(src/.*\.(ts|tsx|css|ico|svg)|test/.*\.mjs|content/whitepaper\.md|public/.*\.svg|public/market-art/[a-z0-9-]+\.webp|package(-lock)?\.json|postcss\.config\.mjs|eslint\.config\.mjs|next\.config\.ts|tsconfig\.json|components\.json)$' -or
     $_ -match '^bots/(shared|keeper|watcher|finalizer)/([a-z0-9_./-]+\.js|package(-lock)?\.json)$' -or
-    $_ -match '^scripts/valantyr-[a-z-]+\.(mjs|cjs|ps1)$' -or
+    $_ -match '^scripts/valantyr-(?:[a-z-]+|x402-test)\.(mjs|cjs|ps1)$' -or
     $_ -match '^supabase/migrations/[a-z0-9_]+\.sql$' -or
     $_ -match '^docs/valantyr/([^/]+/)?[A-Za-z0-9_.-]+\.md$' -or
     $_ -match '^docs/valantyr/11-brand/(tokens\.json|concept\.html|wordmark\.svg|valantyr\.svg)$' -or

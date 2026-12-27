@@ -149,10 +149,13 @@ The hackathon development adds content-addressed evidence, immutable resolution 
 | --- | --- |
 | Reflector | Exact historical BTC/USD observation used in verified settlements |
 | Varial | Native wallet signatures verified for buys, sales, liquidity and claims |
+| x402 | A 0.01 test VUSD payment unlocked a structured Market #6 report via the official Stellar exact payment scheme. [Confirmed payment](https://stellar.expert/explorer/testnet/tx/282f0aff7c0fca78079deb865373cdcfdeb7808293ce5da47114a985a4b9a0af) |
 | Protocol 30 | Market contracts and a separate hello-world contract exercised on the upgraded testnet |
 | Stellar CLI | Reproducible contract build and deployment workflow |
 
 See the [Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) and [protocol feasibility notes](docs/valantyr/07-stellar/protocol-support.md) for the scope of the experiments.
+
+[Developer API](https://orakel-one.vercel.app/developers) · [x402 payment verification](docs/valantyr/12-validation/x402.md)
 
 ## Architecture
 

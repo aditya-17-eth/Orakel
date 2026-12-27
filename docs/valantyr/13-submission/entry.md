@@ -35,7 +35,7 @@ A trader can inspect a payout without trusting a screenshot. An operator can sha
 
 ## Stellar 2026 ecosystem relevance
 
-The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach and protocol upgrades. Valantyr directly uses Reflector historical prices and native Varial wallet signing. Its frozen Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. The project does not implement post-quantum signature verification, agent payment rails or the listed cross-chain integrations.
+The [official Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) includes price oracles, wallet reach, agent payments and protocol upgrades. Valantyr directly uses Reflector historical prices, native Varial wallet signing and x402 Stellar exact payments. The [developer API](https://orakel-one.vercel.app/developers) charges 0.01 disposable test VUSD for a structured market report. A [confirmed x402 settlement](https://stellar.expert/explorer/testnet/tx/282f0aff7c0fca78079deb865373cdcfdeb7808293ce5da47114a985a4b9a0af) unlocked the report during local validation, and the public release returns the same HTTP 402 terms. Its Soroban contract has been exercised on the current testnet protocol. Stellar CLI is part of the developer workflow. Post-quantum signature verification and cross-chain integrations remain research.
 
 ## Development history and limitations
 

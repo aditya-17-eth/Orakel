@@ -43,6 +43,7 @@ export function Footer() {
             <h2 className="mb-1 text-sm font-bold">Protocol & community</h2>
             <FooterLink href={STELLAR_EXPERT_CONTRACT(CONTRACT_ID)}>Stellar contract</FooterLink>
             <FooterLink href={REPO}><GithubIcon className="size-4"/> GitHub</FooterLink>
+            <FooterLink href="/developers">Developer API</FooterLink>
             <FooterLink href="https://x.com/OrakelLabs"><XIcon className="size-4"/> @OrakelLabs</FooterLink>
           </div>
         </div>

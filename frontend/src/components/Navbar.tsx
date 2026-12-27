@@ -43,6 +43,7 @@ const resources = [
   { href: "/guide", label: "Guide" },
   { href: "/leverage", label: "Simulator" },
   { href: "/whitepaper", label: "Whitepaper" },
+  { href: "/developers", label: "Developer API" },
 ];
 
 const mobilePrimary = [
