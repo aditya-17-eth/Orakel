@@ -22,6 +22,7 @@ try {
     $_ -match '^supabase/migrations/[a-z0-9_]+\.sql$' -or
     $_ -match '^docs/valantyr/([^/]+/)?[A-Za-z0-9_.-]+\.md$' -or
     $_ -match '^docs/valantyr/11-brand/(tokens\.json|concept\.html|wordmark\.svg|valantyr\.svg)$' -or
+    $_ -match '^docs/valantyr/screenshots/(homepage|markets|market-detail|settlement-proof|faucet|leaderboard)\.png$' -or
     $_ -match '^docs/valantyr/12-validation/(freeze\.json|hello-C[A-Z0-9]+\.json|\.gitattributes|spikes/ml-dsa/(Cargo\.(toml|lock)|probe\.rs)|runs/(rehearsal|p1)(\.audit)?\.json)$' -or
     $_ -match '^docs/valantyr/13-submission/(\.gitattributes|review\.html)$'
   }
@@ -91,7 +92,7 @@ try {
     if ($file -match '(^/|\\|\.\.|:|\.env|\.dpapi|\.(log|mp4|vtt|ics)$|adversarial-run\.json|node_modules|\.next/|\.git/)') { throw "Invalid package name $file" }
     $item=Get-Item -LiteralPath $file -Force
     if ($item.LinkType -or $item.PSIsContainer) { throw "Non-regular file $file" }
-    if ($file -notmatch '\.(wasm|ico|webp)$') {
+    if ($file -notmatch '\.(wasm|ico|webp|png)$') {
       $body = [IO.File]::ReadAllText($item.FullName)
       if ($body -cmatch '(\bS[A-Z2-7]{55}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|sb_secret_[A-Za-z0-9_-]{20,}|gh[pousr]_[a-zA-Z0-9]{32,}|eyJ[a-zA-Z0-9_-]{16,}\.eyJ[a-zA-Z0-9_-]{20,}\.)') {
         throw "Review possible secret in $file"
