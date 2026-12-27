@@ -169,6 +169,7 @@ The original mainnet deployment uses a legacy contract version and real USDC. Th
 | Smart Account Kit and P27 delegation | A separate testnet pilot used software WebAuthn to install a VUSD spending rule. A delegated 0.01 VUSD transfer settled, and simulations rejected transfers above the allowance. [Pilot receipts](docs/valantyr/12-validation/smart-account.md) |
 | Protocol 30 | Market contracts and a separate hello-world contract exercised on the upgraded testnet |
 | Stellar CLI | Reproducible contract build and deployment workflow |
+| [Stellar Registry](https://stellarscaffold.org/docs/registry) | The ’26 Mixtape featured Registry for publishing versioned contract Wasm and naming deployments. Valantyr evaluated it and used direct Stellar CLI deployment for this release. [Feasibility notes](docs/valantyr/07-stellar/protocol-support.md) |
 
 See the [Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) and [protocol feasibility notes](docs/valantyr/07-stellar/protocol-support.md) for the scope of the experiments.
 
