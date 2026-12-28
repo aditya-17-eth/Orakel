@@ -31,7 +31,7 @@ $contract = 'NEXT_PUBLIC_ORAKEL_CONTRACT_ID=CARA5PS75JBCNKQREP752JZ74X6KNELGCXJM
 & $cli promote '<ready-deployment-id>' --yes --scope adityasisodiya56412-3807s-projects --cwd $stage
 ```
 
-Open `https://orakel-one.vercel.app/api/criteria/<digest>` and check that the rule is available. Use the 64 hexadecimal characters after `sha256:` in the next command.
+Open `https://valantyr.xyz/api/criteria/<digest>` and check that the rule is available. Use the 64 hexadecimal characters after `sha256:` in the next command.
 
 ## 3. Create and verify
 
@@ -42,7 +42,7 @@ pwsh -NoProfile -File scripts/valantyr-market.ps1 status -Listing '<digest>'
 
 Creation verifies the exact published rule, the frozen contract, the expected market ID, the available admin liquidity and the fee. It records the transaction intent before submission. If confirmation is uncertain, repeat the same create command to reconcile its transaction hash. Inspect an explicitly failed transaction before preparing another attempt. The intent and receipt are local under `target/valantyr-listings`.
 
-Alternatively, open [Admin](https://orakel-one.vercel.app/admin) with the authorized admin wallet, enter the same fields and published digest, and approve the transaction in the wallet. A fresh market ID and matching on-chain criteria are the acceptance checks.
+Alternatively, open [Admin](https://valantyr.xyz/admin) with the authorized admin wallet, enter the same fields and published digest, and approve the transaction in the wallet. A fresh market ID and matching on-chain criteria are the acceptance checks.
 
 ## 4. Keep data current and settle the market
 

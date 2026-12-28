@@ -8,12 +8,12 @@
 
 Prediction markets on Stellar with reproducible settlement, transparent trading, and verifiable payouts.
 
-[![Network](https://img.shields.io/badge/Stellar-Testnet-20349c)](https://orakel-one.vercel.app/)
+[![Network](https://img.shields.io/badge/Stellar-Testnet-20349c)](https://valantyr.xyz/)
 [![CI](https://github.com/aditya-17-eth/Orakel/actions/workflows/ci.yml/badge.svg?branch=master&event=push)](https://github.com/aditya-17-eth/Orakel/actions/workflows/ci.yml?query=branch%3Amaster)
 [![Delivery](https://github.com/aditya-17-eth/Orakel/actions/workflows/delivery.yml/badge.svg?branch=master&event=push)](https://github.com/aditya-17-eth/Orakel/actions/workflows/delivery.yml?query=branch%3Amaster)
 [![Contract](https://img.shields.io/badge/Soroban-Rust-101114)](#deployed-contracts)
 
-**[Live app](https://orakel-one.vercel.app/) · [Trade a market](https://orakel-one.vercel.app/market/6) · [Get test VUSD](https://orakel-one.vercel.app/faucet)**
+**[Live app](https://valantyr.xyz/) · [Trade a market](https://valantyr.xyz/market/6) · [Get test VUSD](https://valantyr.xyz/faucet)**
 
 **[Launch video · 59 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [Full demo · 2 minutes 21 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4)**
 
@@ -29,10 +29,10 @@ Prediction markets on Stellar with reproducible settlement, transparent trading,
 
 | Contribution | What changed during the event | How to verify |
 | --- | --- | --- |
-| Reproducible settlement | Committed the SHA-256 digest of the proposal evidence on-chain, published market rules by digest, and added persistent receipts that preserve the original proposal through finalization, arbitration and claims. Built a replay tool and a public explorer for both settlement paths. | [Archived transactions and replay](docs/valantyr/12-validation/p1.md) · [Live explorer](https://orakel-one.vercel.app/#records) |
-| Trading and testnet experience | Corrected AMM sell rounding and liquidity accounting, added indexer recovery and stable history pagination, and redesigned the trading flow with explicit fees, minimum output and estimated payouts. Deployed the signed VUSD claim flow and verified trades, liquidity and payouts using Varial. | [AMM and rounding](docs/valantyr/06-protocol/mathematics.md) · [Native-wallet validation](docs/valantyr/12-validation/market-5.md) · [Live faucet](https://orakel-one.vercel.app/faucet) |
+| Reproducible settlement | Committed the SHA-256 digest of the proposal evidence on-chain, published market rules by digest, and added persistent receipts that preserve the original proposal through finalization, arbitration and claims. Built a replay tool and a public explorer for both settlement paths. | [Archived transactions and replay](docs/valantyr/12-validation/p1.md) · [Live explorer](https://valantyr.xyz/#records) |
+| Trading and testnet experience | Corrected AMM sell rounding and liquidity accounting, added indexer recovery and stable history pagination, and redesigned the trading flow with explicit fees, minimum output and estimated payouts. Deployed the signed VUSD claim flow and verified trades, liquidity and payouts using Varial. | [AMM and rounding](docs/valantyr/06-protocol/mathematics.md) · [Native-wallet validation](docs/valantyr/12-validation/market-5.md) · [Live faucet](https://valantyr.xyz/faucet) |
 | New testnet markets | Listed BTC/USD, gold and Nvidia xStock for judges to trade. Added a Kraken NVDAx/USD observation adapter and published the exact observation rules for gold and Nvidia xStock. These listings have creation receipts and future settlement observations. | [BTC/USD listing](docs/valantyr/12-validation/market-6.md) · [Gold and Nvidia xStock rules and creation receipts](docs/valantyr/12-validation/non-crypto-markets.md) |
-| x402 paid market data | Shipped a public market report endpoint using Stellar exact payments. The original test VUSD rehearsal unlocked the structured Market #6 report. | [Developer API](https://orakel-one.vercel.app/developers) · [Payment and response verification](docs/valantyr/12-validation/x402.md) |
+| x402 paid market data | Shipped a public market report endpoint using Stellar exact payments. The original test VUSD rehearsal unlocked the structured Market #6 report. | [Developer API](https://valantyr.xyz/developers) · [Payment and response verification](docs/valantyr/12-validation/x402.md) |
 | Smart Account Kit and Protocol 27 pilot | Built a separate testnet prototype with a software WebAuthn authenticator and an expiring delegated VUSD allowance. An on-chain transfer consumed the allowance and simulations rejected excess spending. The trading UI uses standard wallet signing. | [Pilot and on-chain receipts](docs/valantyr/12-validation/smart-account.md) |
 
 ![Valantyr homepage with featured markets and the evidence verification experience](docs/valantyr/screenshots/homepage.png)
@@ -47,11 +47,11 @@ Our first use case is an objective cryptocurrency price market. The project is a
 
 ## Try the live application
 
-1. Open the [Valantyr faucet](https://orakel-one.vercel.app/faucet) and connect a Stellar testnet wallet such as Varial.
+1. Open the [Valantyr faucet](https://valantyr.xyz/faucet) and connect a Stellar testnet wallet such as Varial.
 2. Fund the wallet with [test XLM from Stellar Friendbot](https://lab.stellar.org/account/fund) for network fees, then request 25 test VUSD. Claims are available once per wallet every 24 hours while supplies last.
-3. Visit [Market #6](https://orakel-one.vercel.app/market/6), choose YES or NO, review the execution quote and sign a trade.
+3. Visit [Market #6](https://valantyr.xyz/market/6), choose YES or NO, review the execution quote and sign a trade.
 4. Explore the chart, market statistics, portfolio, leaderboard and published resolution criteria.
-5. Visit the [settlement explorer](https://orakel-one.vercel.app/#records), select **Challenged** or **Uncontested**, and press **Verify evidence**. This works without a connected wallet.
+5. Visit the [settlement explorer](https://valantyr.xyz/#records), select **Challenged** or **Uncontested**, and press **Verify evidence**. This works without a connected wallet.
 
 | Judge market | Details |
 | --- | --- |
@@ -60,9 +60,9 @@ Our first use case is an objective cryptocurrency price market. The project is a
 | Opening liquidity | 100 test VUSD |
 | Dispute window | 15 minutes after a proposal |
 | On-chain creation | [Stellar Expert transaction](https://stellar.expert/explorer/testnet/tx/5c0322e4afc5ed5ea71bdd4e667e1d2417263a2aad289919d6e7df35766e3e2c) |
-| Published rule | [SHA-256 committed criteria](https://orakel-one.vercel.app/api/criteria/dd650ab4343bbde4ba98767e38c6a6656eb6c0481fc1a10ee4b41f62abc51fae) |
+| Published rule | [SHA-256 committed criteria](https://valantyr.xyz/api/criteria/dd650ab4343bbde4ba98767e38c6a6656eb6c0481fc1a10ee4b41f62abc51fae) |
 
-Two additional testnet markets cover [gold](https://orakel-one.vercel.app/market/7) and [Nvidia xStock](https://orakel-one.vercel.app/market/8). Their [resolution notes](docs/valantyr/12-validation/non-crypto-markets.md) show how to reproduce each observation from free public data.
+Two additional testnet markets cover [gold](https://valantyr.xyz/market/7) and [Nvidia xStock](https://valantyr.xyz/market/8). Their [resolution notes](docs/valantyr/12-validation/non-crypto-markets.md) show how to reproduce each observation from free public data.
 
 ## Feedback for users, testers, and judges
 
@@ -174,7 +174,7 @@ The original mainnet deployment uses a legacy contract version and real USDC. Th
 
 See the [Full Orbit Mixtape](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail#the-26-mixtape) and [protocol feasibility notes](docs/valantyr/07-stellar/protocol-support.md) for the scope of the experiments.
 
-[Developer API](https://orakel-one.vercel.app/developers) · [x402 payment verification](docs/valantyr/12-validation/x402.md)
+[Developer API](https://valantyr.xyz/developers) · [x402 payment verification](docs/valantyr/12-validation/x402.md)
 
 The launch video shows the original test VUSD price for the developer API.
 
@@ -249,7 +249,7 @@ node scripts/valantyr-verify-records.mjs
 The live site check verified six settled markets, 49 historical transactions, 19 public evidence and criteria files, and the creation events and trading history for markets #6–8.
 
 ```bash
-node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --judge-market-6
+node scripts/valantyr-check-site.mjs https://valantyr.xyz --judge-market-6
 ```
 
 See [validation records](docs/valantyr/12-validation/README.md), [Market #5](docs/valantyr/12-validation/market-5.md) and [Market #6](docs/valantyr/12-validation/market-6.md).
@@ -280,4 +280,4 @@ These are projected milestones for 2027. Timing depends on tester feedback, inte
 
 Valantyr demonstrates real testnet trading, liquidity, evidence-backed settlement, full wallet-signed redemption and transparent public records. The current test assets have no monetary value. The settlement rehearsals establish transaction authorization and reproducibility, while independent dispute adjudication and an external security audit remain future milestones.
 
-[Live app](https://orakel-one.vercel.app/) · [Full Orbit demo and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026) · [Project documentation](docs/valantyr/README.md)
+[Live app](https://valantyr.xyz/) · [Full Orbit demo and captions](https://github.com/aditya-17-eth/Orakel/releases/tag/valantyr-full-orbit-testnet-2026) · [Project documentation](docs/valantyr/README.md)

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Code2, FileCheck2 } from "lucide-react";
 import { REPORT_AMOUNT, REPORT_PATH, REPORT_PRICE } from "@/lib/x402-market-report";
 
-const url = `https://orakel-one.vercel.app${REPORT_PATH}?market=6`;
+const url = `https://valantyr.xyz${REPORT_PATH}?market=6`;
 const receipt = "https://stellar.expert/explorer/testnet/tx/f2e778db63484df74b7773f95b8de82aa4f121fd43ed16601dd1c697d802324d";
 
 export default function DevelopersPage() {

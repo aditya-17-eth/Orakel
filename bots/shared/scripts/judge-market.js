@@ -16,7 +16,7 @@ import { stockFeed, stockPriceAt } from '../kraken-stock.js';
 const run = JSON.parse(readFileSync(join(publicRoot, 'runs/p1.json')));
 const { contract, token, accounts: roles } = run;
 const origin = 'https://soroban-testnet.stellar.org';
-const site = 'https://orakel-one.vercel.app';
+const site = 'https://valantyr.xyz';
 const seed = Buffer.from(process.env.VALANTYR_TEST_RUN || '', 'base64');
 delete process.env.VALANTYR_TEST_RUN;
 Object.assign(process.env, { NETWORK: 'testnet', NETWORK_PASSPHRASE: passphrase,

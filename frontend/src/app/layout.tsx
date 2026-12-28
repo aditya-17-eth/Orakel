@@ -29,6 +29,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://valantyr.xyz"),
   title: "Valantyr · Prediction markets on Stellar",
   description:
     "Every outcome has a record. Trade on Stellar, inspect proposal evidence and trace a disputed market through payout.",

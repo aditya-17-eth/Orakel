@@ -15,7 +15,7 @@ const asset = Asset.native().contractId(Networks.TESTNET);
 const receiver = 'GAFPZDWFHQMBZNNEJWJ54RO76KUQ6EMQS5GXMNRCN74XF2FTAI6U3XMD';
 const target = new URL(process.argv[2] || 'http://127.0.0.1:3689/api/x402/market-report?market=6');
 assert((target.protocol === 'http:' && ['127.0.0.1','localhost'].includes(target.hostname)) ||
-  target.origin === 'https://orakel-one.vercel.app');
+  ['https://valantyr.xyz', 'https://orakel-one.vercel.app'].includes(target.origin));
 assert.equal(target.pathname, '/api/x402/market-report');
 assert.equal(target.searchParams.get('market'), '6');
 const seed = Buffer.from(process.env.VALANTYR_X402_BUYER || '', 'base64');

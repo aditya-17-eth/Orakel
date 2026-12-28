@@ -107,7 +107,7 @@ jobs:
 
       - name: Verify public Stellar testnet application
         if: steps.vercel.outputs.production == 'true'
-        run: node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --judge-market-6
+        run: node scripts/valantyr-check-site.mjs https://valantyr.xyz --judge-market-6
 
       - name: Record protected preview coverage
         if: steps.vercel.outputs.production == 'false'

@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or !$SubmitTestnet) { throw 'Use -SubmitTestnet for the isolated 0.001 test XLM payment.' }
 $endpoint = [Uri]$Url
-$production = $endpoint.Scheme -eq 'https' -and $endpoint.Host -eq 'orakel-one.vercel.app'
+$production = $endpoint.Scheme -eq 'https' -and $endpoint.Host -in @('valantyr.xyz', 'orakel-one.vercel.app')
 $local = $endpoint.Scheme -eq 'http' -and $endpoint.Host -in @('localhost','127.0.0.1')
 if (!$production -and !$local) { throw 'Use the Valantyr deployment or a local test server.' }
 $root = Split-Path -Parent $PSScriptRoot

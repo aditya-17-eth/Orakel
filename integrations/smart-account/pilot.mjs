@@ -136,7 +136,7 @@ async function getVusd() {
   const challenge=TransactionBuilder.fromXDR(buildFaucetChallenge(payer.publicKey(),issuedAt),passphrase);
   challenge.sign(payer);
   save('claim-intent',{address:payer.publicKey(),issuedAt});
-  const response=await fetch('https://orakel-one.vercel.app/api/faucet',{method:'POST',headers:{'content-type':'application/json'},
+  const response=await fetch('https://valantyr.xyz/api/faucet',{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify({address:payer.publicKey(),issuedAt,signedXdr:challenge.toXDR()}),signal:AbortSignal.timeout(45000)});
   const value=await response.json();
   assert(response.ok&&value.ok&&value.amount==='25',value.error||'Unable to fund pilot VUSD');

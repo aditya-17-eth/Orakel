@@ -1,6 +1,6 @@
 # Open judge market · December 27, 2026
 
-[Trade on Market 6](https://orakel-one.vercel.app/market/6) with test assets from the [VUSD faucet](https://orakel-one.vercel.app/faucet), which offers 25 VUSD per wallet every 24 hours while the distributor has funds.
+[Trade on Market 6](https://valantyr.xyz/market/6) with test assets from the [VUSD faucet](https://valantyr.xyz/faucet), which offers 25 VUSD per wallet every 24 hours while the distributor has funds.
 
 | Item | Value |
 | --- | --- |

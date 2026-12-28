@@ -6,8 +6,8 @@ The creation transactions confirmed in [ledger 6,470,664 for gold](https://stell
 
 | Market | Resolution rule | Where to verify |
 | --- | --- | --- |
-| [#7 Gold](https://orakel-one.vercel.app/market/7) | YES if the exact XAU/USD tick at 15:00 UTC is at least $3,570. Otherwise NO when a valid tick is available. | [Committed criteria](https://orakel-one.vercel.app/api/criteria/2bae3d3378454ef737934d79fbb86e3f62b5706409d903e79c5ec78ad2b109d4) · [Reflector testnet FX contract](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
-| [#8 Nvidia xStock](https://orakel-one.vercel.app/market/8) | YES if the Kraken Spot NVDAx/USD candle from 15:00 to 16:00 UTC closes at $142 or above. Otherwise NO when the completed candle has at least one trade. | [Committed criteria](https://orakel-one.vercel.app/api/criteria/d8fa6d69e69f15caa68de94a09ca5cbee1524ec1b647afb7c1f45da85dfdcb14) · [Kraken candle data](https://api.kraken.com/0/public/OHLC?pair=NVDAx%2FUSD&asset_class=tokenized_asset&interval=60&since=1799074799) |
+| [#7 Gold](https://valantyr.xyz/market/7) | YES if the exact XAU/USD tick at 15:00 UTC is at least $3,570. Otherwise NO when a valid tick is available. | [Committed criteria](https://valantyr.xyz/api/criteria/2bae3d3378454ef737934d79fbb86e3f62b5706409d903e79c5ec78ad2b109d4) · [Reflector testnet FX contract](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
+| [#8 Nvidia xStock](https://valantyr.xyz/market/8) | YES if the Kraken Spot NVDAx/USD candle from 15:00 to 16:00 UTC closes at $142 or above. Otherwise NO when the completed candle has at least one trade. | [Committed criteria](https://valantyr.xyz/api/criteria/d8fa6d69e69f15caa68de94a09ca5cbee1524ec1b647afb7c1f45da85dfdcb14) · [Kraken candle data](https://api.kraken.com/0/public/OHLC?pair=NVDAx%2FUSD&asset_class=tokenized_asset&interval=60&since=1799074799) |
 
 ## Reproduce the observations
 
