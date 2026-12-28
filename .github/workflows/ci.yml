@@ -7,9 +7,12 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, "valantyr/**"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -19,6 +22,7 @@ jobs:
   contract:
     name: Contract — cargo test + wasm build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: contracts/orakel-contracts/contracts/prediction-market
@@ -40,20 +44,21 @@ jobs:
         continue-on-error: true
 
       - name: cargo test
-        run: cargo test --all-features
+        run: cargo test --locked --all-features
 
       - name: Build wasm (release profile — overflow-checks on)
-        run: cargo build --release --target wasm32v1-none
+        run: cargo build --locked --release --target wasm32v1-none
 
   bots:
     name: Bots — node --test (shared + watcher)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: bots/shared/package-lock.json
 
@@ -71,6 +76,8 @@ jobs:
         run: |
           node bots/shared/scripts/replay.js rehearsal
           node scripts/valantyr-preflight.mjs --source-only
+          node bots/shared/scripts/verify-wallet-run.js
+          node scripts/valantyr-verify-records.mjs
 
       - name: Watcher unit tests
         run: npm test
@@ -79,6 +86,7 @@ jobs:
   frontend:
     name: Web — lint + production build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -102,3 +110,4 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_STELLAR_NETWORK: testnet
+          NEXT_PUBLIC_ORAKEL_CONTRACT_ID: CARA5PS75JBCNKQREP752JZ74X6KNELGCXJMSDT5PJ2YJMGB7K6NTMOT

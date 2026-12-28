@@ -87,14 +87,25 @@ if (market5) {
   console.log("The testnet faucet and release pages are available");
 }
 if (judgeMarket) {
-  const { configured, events } = await json("/api/markets/6/timeline");
-  assert.ok(configured);
-  const creation = events.find(event => event.name === "mkt_new");
-  assert.equal(creation?.txHash, "5c0322e4afc5ed5ea71bdd4e667e1d2417263a2aad289919d6e7df35766e3e2c");
-  assert.equal(creation.amount, 100);
-  const trades = await json("/api/markets/6/trades?range=ALL");
-  assert.ok(trades.configured);
-  assert.equal(trades.points.length, events.filter(event => ["buy", "sell"].includes(event.name)).length);
-  await get("/market/6");
-  console.log("Market 6 creation, trading history and public rule verified");
+  const expectedCreation = {
+    6: "5c0322e4afc5ed5ea71bdd4e667e1d2417263a2aad289919d6e7df35766e3e2c",
+    7: "b9804d660535b9f4acdf1debf6e3d0f5d29ce779c80eafe0bd82ddaf4612d66a",
+    8: "81aace8eb6bd55c469a976216aed33cd255041f317597455366485ddd1c86afd",
+  };
+  for (const file of readdirSync(new URL("listings/", root)).filter(name => /^[a-f0-9]{64}\.json$/.test(name))) {
+    const listing = JSON.parse(readFileSync(new URL("listings/" + file, root)));
+    const id = listing.market_id;
+    assert.equal(listing.criteria_ref, "sha256:" + file.slice(0, -5));
+    const { configured, events } = await json("/api/markets/" + id + "/timeline");
+    assert.ok(configured, "No configured timeline for market " + id);
+    const creation = events.find(event => event.name === "mkt_new");
+    assert.ok(creation, "Missing creation event for market " + id);
+    if (Object.hasOwn(expectedCreation, id)) assert.equal(creation.txHash, expectedCreation[id]);
+    assert.equal(creation.amount, Number(listing.liquidity) / 1e7);
+    const trades = await json("/api/markets/" + id + "/trades?range=ALL");
+    assert.ok(trades.configured);
+    assert.equal(trades.points.length, events.filter(event => ["buy", "sell"].includes(event.name)).length);
+    await get("/market/" + id);
+    console.log("Market", id, "creation, trading history and public rule verified");
+  }
 }
