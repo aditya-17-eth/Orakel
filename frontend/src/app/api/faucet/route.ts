@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as StellarSdk from "@stellar/stellar-sdk";
 import { IS_P1, P1 } from "@/lib/networks";
 import { getSupabaseAdmin } from "@/lib/supabase-server";
+import { trustlineSigningRequirements } from "@/lib/faucet-trustline";
 import { FAUCET_AMOUNT, FAUCET_COOLDOWN_SECONDS, faucetAsset, VUSD_ISSUER, VUSD_SAC, verifyFaucetChallenge } from "@/lib/faucet-proof";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +32,10 @@ async function accountStatus(address: string) {
     const account = await horizon.loadAccount(address);
     const line = account.balances.find(b => (b.asset_type === "credit_alphanum4" || b.asset_type === "credit_alphanum12") &&
       b.asset_code === faucetAsset.getCode() && b.asset_issuer === faucetAsset.getIssuer());
-    return { exists: true, hasTrustline: !!line, balance: line?.balance ?? "0" };
+    return {
+      exists: true, hasTrustline: !!line, balance: line?.balance ?? "0",
+      trustlineSigning: trustlineSigningRequirements(account, address),
+    };
   } catch (error) {
     if (httpStatus(error) === 404) return { exists: false, hasTrustline: false, balance: "0" };
     throw error;

@@ -9,6 +9,8 @@ import { useWallet } from "@/components/WalletProvider";
 import { config, horizon } from "@/lib/stellar";
 import { IS_P1 } from "@/lib/networks";
 import { buildFaucetChallenge, faucetAsset, FAUCET_AMOUNT } from "@/lib/faucet-proof";
+import { trustlineSigningError, trustlineSubmissionError } from "@/lib/faucet-trustline";
+import { walletErrorMessage } from "@/lib/wallet-session";
 import { STELLAR_EXPERT_TX } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -19,6 +21,7 @@ type FaucetState = {
   hasTrustline?: boolean;
   balance?: string;
   nextAvailableAt?: string | null;
+  trustlineSigning?: { requiredWeight: number; walletWeight: number };
   error?: string;
 };
 
@@ -68,12 +71,21 @@ function FaucetAccount({ ready }: { ready: boolean }) {
         toast.success("Testnet account funded");
       } else if (kind === "trustline") {
         const account = await horizon.loadAccount(address);
+        if (account.balances.some(balance => balance.asset_type === "credit_alphanum4" &&
+          balance.asset_code === faucetAsset.getCode() && balance.asset_issuer === faucetAsset.getIssuer())) {
+          toast.success("VUSD trustline already exists");
+          return;
+        }
         const tx = new StellarSdk.TransactionBuilder(account, { fee: StellarSdk.BASE_FEE, networkPassphrase: StellarSdk.Networks.TESTNET })
           .addOperation(StellarSdk.Operation.changeTrust({ asset: faucetAsset }))
           .setTimeout(120).build();
         const signed = await signTransaction(tx.toXDR());
         const parsed = StellarSdk.TransactionBuilder.fromXDR(signed, StellarSdk.Networks.TESTNET);
-        if (!(parsed instanceof StellarSdk.Transaction)) throw new Error("Unexpected trustline transaction.");
+        if (!(parsed instanceof StellarSdk.Transaction) || !parsed.hash().equals(tx.hash())) {
+          throw new Error("The wallet returned a different trustline transaction. Reconnect and retry.");
+        }
+        const signingError = trustlineSigningError(account, parsed);
+        if (signingError) throw new Error(signingError);
         await horizon.submitTransaction(parsed);
         toast.success("VUSD trustline added");
       } else {
@@ -90,8 +102,9 @@ function FaucetAccount({ ready }: { ready: boolean }) {
         toast.success(data.amount + " test VUSD received");
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Request failed.";
-      if (/reject|declin|cancel/i.test(message)) toast.message("Request cancelled");
+      const submissionError = kind === "trustline" ? trustlineSubmissionError(error) : null;
+      const message = submissionError || walletErrorMessage(error, "Request failed.");
+      if (!submissionError && /reject|declin|cancel/i.test(message)) toast.message("Request cancelled");
       else setError(message);
     } finally {
       activeAction.current = false;
@@ -135,6 +148,12 @@ function FaucetAccount({ ready }: { ready: boolean }) {
             </li>
           ))}
         </ol>
+        {action === "trustline" && status?.trustlineSigning &&
+          status.trustlineSigning.walletWeight < status.trustlineSigning.requiredWeight && (
+            <div role="status" className="rounded-md border border-warning/30 bg-warning/5 p-3 text-sm text-warning">
+              This account needs signing weight {status.trustlineSigning.requiredWeight} to add a trustline. The connected key has weight {status.trustlineSigning.walletWeight}. Complete the required multisig signatures in your wallet or switch to a standard testnet account.
+            </div>
+          )}
         {!IS_P1 ? <p className="rounded-md border p-3 text-sm text-muted-foreground">The VUSD faucet is available on the Valantyr P1 testnet deployment.</p> :
           !ready || (connected && !status) ? <Skeleton className="h-12 w-full"/> :
           action === "connect" ? <button type="button" className={button} disabled={connecting} onClick={() => void connect().catch(() => toast.error("Wallet connection unavailable."))}>{connecting ? "Connecting…" : "Connect wallet"}</button> :
