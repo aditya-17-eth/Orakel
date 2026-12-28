@@ -9,7 +9,8 @@
 Prediction markets on Stellar with reproducible settlement, transparent trading, and verifiable payouts.
 
 [![Network](https://img.shields.io/badge/Stellar-Testnet-20349c)](https://orakel-one.vercel.app/)
-[![Tests](https://img.shields.io/badge/tests-126%20passed-238636)](#verification)
+[![CI](https://github.com/aditya-17-eth/Orakel/actions/workflows/ci.yml/badge.svg?branch=master&event=push)](https://github.com/aditya-17-eth/Orakel/actions/workflows/ci.yml?query=branch%3Amaster)
+[![Delivery](https://github.com/aditya-17-eth/Orakel/actions/workflows/delivery.yml/badge.svg?branch=master&event=push)](https://github.com/aditya-17-eth/Orakel/actions/workflows/delivery.yml?query=branch%3Amaster)
 [![Contract](https://img.shields.io/badge/Soroban-Rust-101114)](#deployed-contracts)
 
 **[Live app](https://orakel-one.vercel.app/) · [Trade a market](https://orakel-one.vercel.app/market/6) · [Get test VUSD](https://orakel-one.vercel.app/faucet)**
@@ -242,15 +243,24 @@ npm --prefix bots/watcher test
 npm --prefix frontend test
 npm --prefix frontend run lint -- --quiet
 node scripts/valantyr-preflight.mjs --source-only
+node scripts/valantyr-verify-records.mjs
 ```
 
-The live site check verified six settled markets, 49 historical transactions, 17 public evidence/criteria files and the open judge market's creation event.
+The live site check verified six settled markets, 49 historical transactions, 19 public evidence and criteria files, and the creation events and trading history for markets #6–8.
 
 ```bash
 node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --judge-market-6
 ```
 
 See [validation records](docs/valantyr/12-validation/README.md), [Market #5](docs/valantyr/12-validation/market-5.md) and [Market #6](docs/valantyr/12-validation/market-6.md).
+
+### CI/CD
+
+[Continuous integration](https://github.com/aditya-17-eth/Orakel/actions/workflows/ci.yml) runs on pull requests and pushes to `master` and `valantyr/**` release branches. It tests the frozen contract, builds WASM, runs bot and frontend tests, verifies the public settlement records and checks the frontend production build without credentials.
+
+[Continuous delivery](https://github.com/aditya-17-eth/Orakel/actions/workflows/delivery.yml) uses the existing Vercel Git integration. Vercel creates previews for release branches and a production deployment for `master`. After a successful CI run, the delivery workflow waits for Vercel to report success for that commit. For production, it then runs the read-only smoke check against the live application. Protected previews require a separate authenticated page check.
+
+Both workflows support manual runs in GitHub Actions. The badges report the actual status of pushes to the production branch (`master`). Vercel's Git integration currently starts builds when branches are pushed. Enforcing a CI gate before production promotion requires configuring the corresponding GitHub/Vercel protection settings.
 
 ## Roadmap
 

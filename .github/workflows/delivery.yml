@@ -1,0 +1,114 @@
+name: Delivery
+
+# The existing Vercel Git integration builds and deploys the pushed commit.
+# Wait for that exact deployment and verify production after CI passes.
+on:
+  push:
+    branches: [master, "valantyr/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: read
+  actions: read
+
+jobs:
+  verify:
+    name: Vercel delivery and smoke checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: delivery-${{ github.ref_name }}
+      cancel-in-progress: true
+    env:
+      RELEASE_SHA: ${{ github.sha }}
+      RELEASE_BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Wait for CI and the matching Vercel deployment
+        id: vercel
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const sha = process.env.RELEASE_SHA;
+            const branch = process.env.RELEASE_BRANCH;
+            if (branch !== "master" && !branch.startsWith("valantyr/")) {
+              core.setFailed("Select master or a valantyr/ release branch");
+              return;
+            }
+            const environment = branch === "master" ? "Production" : "Preview";
+            let ciPassed = false;
+            for (let attempt = 0; attempt < 60; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: "ci.yml", branch, head_sha: sha, per_page: 20
+              });
+              const run = data.workflow_runs.find(item =>
+                item.head_sha === sha && ["push", "workflow_dispatch"].includes(item.event)
+              );
+              if (run?.status === "completed") {
+                if (run.conclusion !== "success") {
+                  core.setFailed("CI finished with " + run.conclusion);
+                  return;
+                }
+                core.info("CI passed for " + sha + ": " + run.html_url);
+                ciPassed = true;
+                break;
+              }
+              core.info("Waiting for CI of " + sha.slice(0, 8));
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+            if (!ciPassed) {
+              core.setFailed("Timed out waiting for CI");
+              return;
+            }
+            for (let attempt = 0; attempt < 50; attempt++) {
+              const { data: deployments } = await github.rest.repos.listDeployments({
+                owner, repo, sha, environment, per_page: 20
+              });
+              const deployment = deployments.find(item =>
+                item.creator?.login === "vercel[bot]" && item.sha === sha
+              );
+              if (deployment) {
+                const { data: statuses } = await github.rest.repos.listDeploymentStatuses({
+                  owner, repo, deployment_id: deployment.id, per_page: 20
+                });
+                const latest = statuses.find(item => item.creator?.login === "vercel[bot]");
+                if (latest?.state === "success") {
+                  const url = new URL(latest.environment_url);
+                  if (url.protocol !== "https:" || !url.hostname.endsWith(".vercel.app")) {
+                    core.setFailed("Unexpected Vercel deployment URL");
+                    return;
+                  }
+                  core.info(environment + " deployment ready for " + sha + ": " + url.href);
+                  core.setOutput("production", branch === "master" ? "true" : "false");
+                  await core.summary.addHeading(environment + " deployment").addLink("Vercel deployment", url.href)
+                    .addRaw("\nCommit: " + sha).write();
+                  return;
+                }
+                if (["error", "failure"].includes(latest?.state)) {
+                  core.setFailed("Vercel deployment " + deployment.id + " failed");
+                  return;
+                }
+              }
+              core.info("Waiting for " + environment + " deployment of " + sha.slice(0, 8));
+              await new Promise(resolve => setTimeout(resolve, 12000));
+            }
+            core.setFailed("Timed out waiting for Vercel deployment");
+
+      - uses: actions/setup-node@v4
+        if: steps.vercel.outputs.production == 'true'
+        with:
+          node-version: 22
+
+      - name: Verify public Stellar testnet application
+        if: steps.vercel.outputs.production == 'true'
+        run: node scripts/valantyr-check-site.mjs https://orakel-one.vercel.app --judge-market-6
+
+      - name: Record protected preview coverage
+        if: steps.vercel.outputs.production == 'false'
+        run: echo "The preview build is ready. Its protected pages require an authenticated preview smoke check." >> "$GITHUB_STEP_SUMMARY"
