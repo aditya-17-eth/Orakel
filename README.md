@@ -15,7 +15,7 @@ Prediction markets on Stellar with reproducible settlement, transparent trading,
 
 **[Live app](https://valantyr.xyz/) · [Trade a market](https://valantyr.xyz/market/6) · [Get test VUSD](https://valantyr.xyz/faucet)**
 
-**[Launch video · 59 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [Full demo · 2 minutes 21 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4)**
+**[Launch video · 59 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-launch.mp4) · [Full demo · 2 minutes 21 seconds](https://github.com/aditya-17-eth/Orakel/releases/download/valantyr-full-orbit-testnet-2026/Valantyr-demo.mp4) · [Launch post on X](https://x.com/OrakelLabs/status/2137969072386298042)**
 
 </div>
 
